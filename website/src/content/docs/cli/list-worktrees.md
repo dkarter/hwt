@@ -1,15 +1,15 @@
 ---
 title: List worktrees
-description: List the Herdr worktrees associated with a Git repository.
+description: List the worktrees associated with a Git repository.
 ---
 
-`hwt list` returns Herdr's machine-readable worktree inventory for a repository.
+`hwt list` returns a machine-readable worktree inventory for a repository.
 
 ```sh
 hwt list [--cwd PATH]
 ```
 
-By default, hwt resolves the repository from the current directory and invokes Herdr's worktree list command with JSON output.
+By default, hwt resolves the repository from the current directory. In the Herdr TUI it returns Herdr's JSON listing. Otherwise it lists Git worktrees and includes Native space IDs when available.
 
 ## Flags
 

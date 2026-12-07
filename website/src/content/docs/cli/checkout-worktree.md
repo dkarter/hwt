@@ -1,6 +1,6 @@
 ---
 title: Check out a branch or pull request
-description: Open an existing branch or PR in a configured Herdr worktree without starting a reviewer.
+description: Open an existing branch or PR in a configured Git worktree without starting a reviewer.
 ---
 
 `hwt checkout` accepts a GitHub pull request URL, number, local branch, or remote branch:
@@ -31,23 +31,23 @@ hwt checkout origin/feature/name --reuse
 `--reuse` opens an existing linked worktree, or puts an existing local branch in
 a new worktree. Existing local commits and uncommitted work are preserved rather
 than reset to the fetched remote tip. Opening an existing worktree does not repeat
-file copies or creation hooks. Closed workspaces are reopened.
+file copies or creation hooks. HWT opens or reuses a session if a Herdr backend is active.
 
 Without `--reuse`, a local branch at a different commit is rejected. An existing
-worktree requires `--reuse` or `--focus`. A branch checked out in the primary
+worktree requires `--reuse` (or `--focus` in Herdr Native or the Herdr TUI). A branch checked out in the primary
 checkout cannot be opened as another worktree.
 
 ## Flags and JSON
 
-| Flag                    | Description                                                                                   |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `--cwd PATH`            | Repository path; defaults to the current directory.                                           |
-| `--remote NAME`         | Select a Git remote.                                                                          |
-| `-R, --repo REPOSITORY` | GitHub repository for PR selectors.                                                           |
-| `--reuse`               | Preserve and open an existing branch or worktree.                                             |
-| `--focus`               | Focus the workspace.                                                                          |
-| `--path PATH`           | Override the configured worktree path.                                                        |
-| `--label TEXT`          | Set the Herdr workspace label.                                                                |
-| `--json`                | Print target identity, actual commit, branch, path, workspace and pane IDs, and reuse status. |
+| Flag                    | Description                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `--cwd PATH`            | Repository path; defaults to the current directory.                                          |
+| `--remote NAME`         | Select a Git remote.                                                                         |
+| `-R, --repo REPOSITORY` | GitHub repository for PR selectors.                                                          |
+| `--reuse`               | Preserve and open an existing branch or worktree.                                            |
+| `--focus`               | Focus the checkout in Herdr Native or the Herdr TUI.                                         |
+| `--path PATH`           | Override the configured worktree path.                                                       |
+| `--label TEXT`          | Set the Herdr Native space or Herdr TUI workspace label.                                     |
+| `--json`                | Print target identity, actual commit, branch, path, available session IDs, and reuse status. |
 
 The JSON `review_command.status` is `not_requested`.

@@ -1,6 +1,6 @@
 ---
 title: Review a pull request
-description: Fetch a pull request or branch into an exact, reusable Herdr review workspace.
+description: Fetch a pull request or branch into a reusable Git worktree and start a reviewer.
 ---
 
 `hwt review` accepts one full GitHub pull request URL, pull request number, or
@@ -14,8 +14,10 @@ hwt review origin/feature/name
 
 The command never checks out or resets the primary checkout. It creates a
 local branch with the PR's head branch name (or the selected branch name), creates the worktree through the
-normal HWT lifecycle, opens its Herdr workspace without taking focus, and starts
-the configured review command. Pass `--focus` to switch to the review workspace.
+normal HWT lifecycle, and starts the configured review command. Herdr Native
+opens a space or tab, the Herdr TUI opens a workspace or pane, and Herdr Core
+starts a terminal you can open with `hc attach`. In a plain shell, the reviewer
+runs in the foreground. Use `--focus` in Native or the TUI to switch to the review.
 
 ## Pull requests and forks
 
@@ -50,10 +52,8 @@ resets the branch to the fetched tip. JSON reports the actual checked-out commit
 Without `--reuse`, a conflicting local commit or existing worktree is an error
 (`--focus` also permits opening an existing worktree at the requested commit).
 Reuse does not repeat file copies or `post_create` hooks. If the worktree is closed,
-HWT reopens it and launches the reviewer. If its Herdr workspace is already
-open and its recorded review pane is busy, HWT returns it with
-`review_command.status` set to `already_open` and does not start a duplicate
-process. If that pane is idle because the tool exited, HWT launches it again.
+HWT opens or reuses its session when a Herdr backend is active. If its reviewer
+is already running, HWT returns `review_command.status: already_open`.
 
 Generated worktree paths continue to use `worktree_dir`, `worktree_naming`, and
 `worktree_prefix`. New review worktrees receive the normal copied files,
@@ -63,13 +63,13 @@ environment/port allocation, local DNS registration, and `post_create` hooks.
 
 `review_command` is an argv array and defaults to `[tuicr]`. To open the fetched
 pull request directly in tuicr, configure `[tuicr, pr, '{pr_url}']`. HWT replaces
-an exact `{pr_url}` argument with the canonical pull request URL and shell-quotes
-every argument before Herdr runs it in the checkout. The placeholder is rejected
+an exact `{pr_url}` argument with the canonical pull request URL. The placeholder is rejected
 when reviewing a branch rather than a pull request URL or number. Missing
-executables and Herdr launch failures return an error after
-reporting the successful workspace in JSON. The workspace remains intact so the
-tool can be installed or started manually. `launched` means Herdr accepted the
-command; later early exits or non-zero statuses do not remove the workspace.
+executables and launch failures return an error that includes the prepared
+checkout path. `launched` means Herdr accepted the command; a later non-zero
+exit does not remove the checkout. In a plain shell, `completed` means the
+reviewer exited successfully. With `--json`, the foreground reviewer writes to
+stderr so stdout contains only the HWT result.
 
 ### One-off reviewer arguments
 
@@ -97,7 +97,7 @@ hwt review --json https://github.com/owner/repository/pull/123
 ```
 
 The result includes PR or branch identity, the verified commit and local review
-branch, checkout path, workspace and pane IDs, `reused`, and the review command's
+branch, checkout path, available session IDs, `reused`, and the review command's
 argv, status, and optional error. On a launch failure HWT prints this recoverable
 result before returning a non-zero status.
 
@@ -108,7 +108,7 @@ result before returning a non-zero status.
 | `--cwd PATH`            | Repository path. Defaults to the current directory.                   |
 | `--remote NAME`         | Remote to fetch when selection is ambiguous.                          |
 | `-R, --repo REPOSITORY` | GitHub repository for a PR URL or number in `[HOST/]OWNER/REPO` form. |
-| `--focus`               | Focus the created or reused workspace.                                |
+| `--focus`               | Focus the review in Herdr Native or the Herdr TUI.                    |
 | `--reuse`               | Open an existing branch or worktree without resetting it.             |
 | `--json`                | Print identity, checkout, workspace, reuse, and launch information.   |
 | `-- ARGS...`            | Append literal arguments to the configured reviewer command.          |

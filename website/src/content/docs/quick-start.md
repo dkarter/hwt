@@ -1,19 +1,19 @@
 ---
 title: Quick start
-description: Create and remove your first configured Herdr worktree.
+description: Create and remove your first configured Git worktree.
 ---
 
 Run these commands inside a Git repository.
 
-## Create a workspace
+## Create a worktree
 
 ```sh
 hwt create --branch feat/my-change
 ```
 
-hwt uses the current branch as the base, asks Herdr to create a linked worktree and workspace, applies your configuration, and leaves focus where it is.
+hwt uses the current branch as the base, prepares a linked worktree, and prints its path. In Herdr Native or the Herdr TUI it also opens a space or workspace. Herdr Core starts a persistent terminal and prints the ID for `hc attach`.
 
-Focus the new workspace immediately with `--focus`:
+In Herdr Native or the Herdr TUI, switch to the new checkout with `--focus`:
 
 ```sh
 hwt create --branch feat/my-change --focus
@@ -51,17 +51,18 @@ hwt config validate
 hwt list
 ```
 
-## Remove the workspace
+## Remove the worktree
 
-From inside the Herdr workspace:
+From inside the worktree:
 
 ```sh
 hwt remove
 ```
 
-From elsewhere, provide its workspace ID:
+From elsewhere, provide its path. In the Herdr TUI, use the workspace ID instead:
 
 ```sh
+hwt remove --cwd /path/to/worktree
 hwt remove --workspace w_8Jx2
 ```
 
