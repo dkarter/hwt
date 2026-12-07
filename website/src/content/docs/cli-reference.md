@@ -5,12 +5,12 @@ description: Commands available in hwt and links to detailed reference pages.
 
 ## Global flags
 
-| Flag               | Description                                                                 |
-| ------------------ | --------------------------------------------------------------------------- |
-| `--backend NAME`   | Worktree backend: `auto`, `git`, `native`, `core`, or `herdr` (legacy TUI). |
-| `--herdr-bin PATH` | Herdr executable to invoke. Defaults to `herdr`.                            |
-| `--help`           | Show command help.                                                          |
-| `--version`        | Print the hwt version.                                                      |
+| Flag               | Description                                                                |
+| ------------------ | -------------------------------------------------------------------------- |
+| `--backend NAME`   | Worktree backend: `auto`, `git`, `native`, `core`, or `herdr` (Herdr TUI). |
+| `--herdr-bin PATH` | Herdr executable to invoke. Defaults to `herdr`.                           |
+| `--help`           | Show command help.                                                         |
+| `--version`        | Print the hwt version.                                                     |
 
 ### Select another Herdr binary
 

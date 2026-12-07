@@ -9,7 +9,7 @@ description: Safely remove linked worktrees without waiting for large dependency
 hwt remove [flags]
 ```
 
-Run it from the linked worktree or provide its path. In the legacy Herdr TUI,
+Run it from the linked worktree or provide its path. In the Herdr TUI,
 use the workspace ID instead of a path:
 
 ```sh
@@ -65,7 +65,7 @@ run. Keep path- or Git-sensitive cleanup synchronous. See
 | Flag                 | Description                                                                     |
 | -------------------- | ------------------------------------------------------------------------------- |
 | `--cwd PATH`         | Linked checkout path. Defaults to the current directory (Git, Native, or Core). |
-| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace (legacy Herdr).                 |
+| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace (Herdr TUI).                    |
 | `-f, --force`        | Remove a dirty or locked worktree.                                              |
 | `--json`             | Print machine-readable output.                                                  |
 

@@ -53,7 +53,7 @@ func gitWorktrees(cwd string) ([]gitWorktree, error) {
 	return items, nil
 }
 
-// GitListing uses the same JSON fields as the legacy Herdr listing.
+// GitListing uses the same JSON fields as the Herdr TUI listing.
 func GitListing(cwd string, openWorkspaces map[string]string) (any, error) {
 	items, err := gitWorktrees(cwd)
 	if err != nil {

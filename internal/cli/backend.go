@@ -15,7 +15,7 @@ import (
 )
 
 type sessionBackend struct {
-	legacy review.Client
+	tui    review.Client
 	native *herdr.Native
 	core   bool
 }
@@ -24,7 +24,7 @@ func (a *app) worktreeBackend(cmd *cobra.Command) (sessionBackend, error) {
 	switch a.backend {
 	case "auto":
 		if cmd.Flags().Changed("workspace") || cmd.Flags().Changed("herdr-bin") || os.Getenv("HERDR_BIN_PATH") != "" || os.Getenv("HERDR_ENV") == "1" || os.Getenv("HERDR_WORKSPACE_ID") != "" {
-			return sessionBackend{legacy: a.client()}, nil
+			return sessionBackend{tui: a.client()}, nil
 		}
 		if id := os.Getenv("HC_TERMINAL_ID"); id != "" {
 			if layout, err := herdr.NativeLayout(); err == nil && layout.HasTerminal(id) {
@@ -33,7 +33,7 @@ func (a *app) worktreeBackend(cmd *cobra.Command) (sessionBackend, error) {
 			return sessionBackend{core: true}, nil
 		}
 	case "herdr":
-		return sessionBackend{legacy: a.client()}, nil
+		return sessionBackend{tui: a.client()}, nil
 	case "native":
 		layout, err := herdr.NativeLayout()
 		return sessionBackend{native: &layout}, err
@@ -47,7 +47,7 @@ func (a *app) worktreeBackend(cmd *cobra.Command) (sessionBackend, error) {
 }
 
 func (b sessionBackend) checkFocus(focus bool) error {
-	if focus && b.legacy == nil && b.native == nil {
+	if focus && b.tui == nil && b.native == nil {
 		if b.core {
 			return errors.New("--focus requires a Herdr window; use --reuse for an existing checkout and hc attach to view the terminal")
 		}

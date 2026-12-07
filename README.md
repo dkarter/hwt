@@ -163,7 +163,7 @@ See the [quick start](https://hwt.doriankarter.com/docs/quick-start/) for config
 
 ## Herdr plugin
 
-Install the official plugin to create and safely remove configured worktrees from the legacy `herdr` TUI:
+Install the official plugin to create and safely remove configured worktrees from the Herdr TUI:
 
 ```bash
 hwt plugin install

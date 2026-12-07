@@ -149,7 +149,7 @@ HWT SHALL reuse live linked branch checkouts only when `--reuse` or `--focus` is
 
 ### Requirement: List repository worktrees
 
-HWT SHALL return a JSON worktree listing for the repository selected by `--cwd` or the current directory. The legacy Herdr backend SHALL return Herdr's listing unchanged.
+HWT SHALL return a JSON worktree listing for the repository selected by `--cwd` or the current directory. The Herdr TUI backend SHALL return Herdr's listing unchanged.
 
 #### Scenario: List repository worktrees {#WT-010}
 

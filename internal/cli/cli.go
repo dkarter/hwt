@@ -111,7 +111,7 @@ func (a *app) targetCommand(name string) *cobra.Command {
 			if jsonOutput {
 				options.Output = options.ErrorOutput
 			}
-			result, err := open(backend.legacy, options)
+			result, err := open(backend.tui, options)
 			if jsonOutput && (err == nil || result.Path != "") {
 				if encodeErr := worktree.EncodeResult(cmd.OutOrStdout(), result); encodeErr != nil {
 					return errors.Join(err, encodeErr)
@@ -526,7 +526,7 @@ func (a *app) createCommand() *cobra.Command {
 			if err := backend.checkFocus(options.Focus); err != nil {
 				return err
 			}
-			result, err := worktree.Create(backend.legacy, options)
+			result, err := worktree.Create(backend.tui, options)
 			if err != nil {
 				var stale *worktree.StaleWorktreeError
 				if jsonOutput && errors.As(err, &stale) {
@@ -584,12 +584,12 @@ func (a *app) removeCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if backend.legacy != nil && options.CWD != "" {
-				return errors.New("use --workspace with the legacy Herdr backend, or --backend git to remove by path")
+			if backend.tui != nil && options.CWD != "" {
+				return errors.New("use --workspace with the Herdr TUI backend, or --backend git to remove by path")
 			}
-			if backend.legacy == nil {
+			if backend.tui == nil {
 				if options.WorkspaceID != "" {
-					return errors.New("--workspace requires the legacy Herdr backend; use --cwd to select a worktree by path")
+					return errors.New("--workspace requires the Herdr TUI backend; use --cwd to select a worktree by path")
 				}
 				if options.CWD == "" {
 					options.CWD, err = os.Getwd()
@@ -601,7 +601,7 @@ func (a *app) removeCommand() *cobra.Command {
 			if backend.native != nil || backend.core {
 				options.PrepareClose = backend.prepareClose
 			}
-			result, err := worktree.Remove(backend.legacy, options)
+			result, err := worktree.Remove(backend.tui, options)
 			if jsonOutput && (err == nil || len(result.AsyncLogs) > 0) {
 				return errors.Join(err, worktree.EncodeResult(cmd.OutOrStdout(), result))
 			}
@@ -645,7 +645,7 @@ func (a *app) listCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if backend.legacy == nil {
+			if backend.tui == nil {
 				var spaces map[string]string
 				if backend.native != nil {
 					spaces = backend.native.Workspaces()
@@ -656,7 +656,7 @@ func (a *app) listCommand() *cobra.Command {
 				}
 				return worktree.EncodeResult(cmd.OutOrStdout(), listing)
 			}
-			data, err := backend.legacy.Run("worktree", "list", "--cwd", cwd, "--json")
+			data, err := backend.tui.Run("worktree", "list", "--cwd", cwd, "--json")
 			if err != nil {
 				return err
 			}

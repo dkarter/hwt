@@ -10,9 +10,9 @@ Use `hwt` for the lifecycle of configured worktrees. Do not mix it with
 
 HWT detects the current terminal. Force checkout-only behavior with
 `--backend git`, or choose `--backend native`, `--backend core`, or
-`--backend herdr` (legacy TUI). Native opens a space; Core returns a
-`terminal_id` you can use with `hc attach`. Only Native and the legacy
-TUI support `--focus`.
+`--backend herdr` (Herdr TUI). Native opens a space; Core returns a
+`terminal_id` you can use with `hc attach`. Native and the Herdr TUI support
+`--focus`.
 
 ## Create
 
@@ -121,7 +121,7 @@ URLs can opt into persistent caching through their `cache` setting.
 hwt remove --cwd <linked-worktree-path> --json
 ```
 
-For the legacy TUI, use `hwt remove --workspace <workspace-id> --json`.
+For the Herdr TUI, use `hwt remove --workspace <workspace-id> --json`.
 Removal closes the associated HWT session and removes the linked checkout.
 It keeps the Git branch. To keep the caller alive, run removal from a
 terminal outside the worktree session.

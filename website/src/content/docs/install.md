@@ -11,7 +11,7 @@ hwt requires:
 - macOS or Linux
 
 [Herdr](https://herdr.dev/docs/install/) is optional. HWT detects Herdr
-Native, Herdr Core, and the legacy Herdr TUI when run from their terminals.
+Native, Herdr Core, and the Herdr TUI when run from their terminals.
 Use `hwt --backend git` to manage worktrees without opening a Herdr space
 or terminal. Use `--backend native`, `--backend core`, or `--backend herdr`
 to select an integration explicitly.
@@ -62,7 +62,7 @@ Advanced users can include prereleases in fuzzy version listings and `latest` re
 
 ## Use hwt from Herdr
 
-The legacy Herdr TUI plugin adds interactive actions for creating and removing
+The Herdr TUI plugin adds interactive actions for creating and removing
 configured worktrees without leaving the TUI.
 
 [Install and configure the Herdr plugin →](../herdr-plugin/)

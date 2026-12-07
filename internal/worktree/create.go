@@ -159,7 +159,7 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 	if client == nil {
 		created, err = addGitWorktree(sourceCheckout, path, options)
 	} else {
-		created, err = client.Create(legacyCreateArgs(sourceCheckout, path, options)...)
+		created, err = client.Create(tuiCreateArgs(sourceCheckout, path, options)...)
 	}
 	if err != nil {
 		if created.WorkspaceID != "" {
@@ -218,7 +218,7 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 	}, nil
 }
 
-func legacyCreateArgs(source, path string, options CreateOptions) []string {
+func tuiCreateArgs(source, path string, options CreateOptions) []string {
 	args := []string{"--cwd", source, "--branch", options.Branch, "--base", options.Base}
 	if path != "" {
 		args = append(args, "--path", path)
