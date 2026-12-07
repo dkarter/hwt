@@ -1,12 +1,18 @@
 ---
 name: hwt
-description: Create, review, inspect, and remove Herdr-managed Git worktrees with hwt. Use when an agent needs an isolated Herdr workspace, a pull request review checkout, safe cleanup, or project configuration.
+description: Create, review, inspect, and remove configured Git worktrees with hwt, with or without Herdr.
 ---
 
 # hwt
 
-Use `hwt` for the lifecycle of Herdr-managed worktrees. Do not mix it with
+Use `hwt` for the lifecycle of configured worktrees. Do not mix it with
 `git worktree remove`, workmux, or another lifecycle manager.
+
+HWT detects the current terminal. Force checkout-only behavior with
+`--backend git`, or choose `--backend native`, `--backend core`, or
+`--backend herdr` (legacy TUI). Native opens a space; Core returns a
+`terminal_id` you can use with `hc attach`. Only Native and the legacy
+TUI support `--focus`.
 
 ## Create
 
@@ -31,9 +37,9 @@ hyphens unless `--ticket` is passed. Ticket commands substitute the optional
 value through `{input}` and map their JSON output to a branch and metadata.
 Never combine `--ticket` with `--branch`.
 
-Creation is unfocused by default. Parse `workspace_id`, `pane_id`, `path`, and
-`agent` from the JSON response; never derive IDs or predict the configured path.
-Use the returned IDs for subsequent Herdr commands.
+Creation is unfocused by default. Read `path` from the JSON response; never
+predict the configured path. Use `workspace_id`, `pane_id`, or `terminal_id`
+when the selected backend returns them.
 
 Omit `--base` only when intentionally using the current branch. A detached HEAD
 requires an explicit base. Use `--focus` only when the user asks to switch to the
@@ -65,10 +71,10 @@ The command does not focus the workspace unless `--focus` is passed. Parse
 `commit`, `path`, `workspace_id`, `pane_id`, `reused`, and `review_command.status`
 from JSON instead of predicting them. Use `--remote NAME` when a branch or pull
 request base remote is ambiguous. An `already_open` launch status means HWT
-reused the existing review session and deliberately did not launch a duplicate
-tool because its recorded review pane is still busy. An idle pane is relaunched.
-A failed review tool launch leaves the checkout and workspace available for
-repair or manual launch.
+reused an active review session. In a plain terminal, the reviewer runs in the
+foreground (`completed` on success); with `--json`, reviewer output goes to
+stderr. A failed review tool launch leaves the checkout available for repair
+or manual launch.
 
 Append reviewer CLI arguments after `--`. Each value is one literal argv entry
 (no shell or comma splitting). HWT flags must come before `--`.
@@ -112,12 +118,13 @@ URLs can opt into persistent caching through their `cache` setting.
 ## Remove
 
 ```bash
-hwt remove --workspace <workspace-id> --json
+hwt remove --cwd <linked-worktree-path> --json
 ```
 
-Removal closes the workspace and removes the linked checkout, but does not
-delete its Git branch. If removing the current workspace, invoke removal from a
-surviving pane or workspace because the caller will be terminated.
+For the legacy TUI, use `hwt remove --workspace <workspace-id> --json`.
+Removal closes the associated HWT session and removes the linked checkout.
+It keeps the Git branch. To keep the caller alive, run removal from a
+terminal outside the worktree session.
 
 Use `--force` only after reporting the dirty or locked state and receiving
 explicit approval to discard it. The flag deletes uncommitted and untracked

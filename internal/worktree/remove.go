@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/dkarter/hwt/internal/config"
+	"github.com/dkarter/hwt/internal/herdr"
 )
 
 var (
@@ -26,8 +27,10 @@ func IsLocked(err error) bool {
 }
 
 type RemoveOptions struct {
-	WorkspaceID string
-	Force       bool
+	WorkspaceID  string
+	CWD          string
+	PrepareClose func(path, gitDir string) (func() error, error)
+	Force        bool
 }
 
 type RemoveResult struct {
@@ -37,18 +40,23 @@ type RemoveResult struct {
 }
 
 func Remove(client Client, options RemoveOptions) (result RemoveResult, err error) {
-	if options.WorkspaceID == "" {
-		options.WorkspaceID, err = client.CurrentWorkspaceID()
+	var workspace herdr.Workspace
+	if client == nil {
+		workspace.CheckoutPath = options.CWD
+	} else {
+		if options.WorkspaceID == "" {
+			options.WorkspaceID, err = client.CurrentWorkspaceID()
+			if err != nil {
+				return RemoveResult{}, err
+			}
+		}
+		workspace, err = client.Workspace(options.WorkspaceID)
 		if err != nil {
 			return RemoveResult{}, err
 		}
-	}
-	workspace, err := client.Workspace(options.WorkspaceID)
-	if err != nil {
-		return RemoveResult{}, err
-	}
-	if workspace.CheckoutPath == "" || !workspace.LinkedWorktree {
-		return RemoveResult{}, fmt.Errorf("workspace %s is not a linked Herdr worktree", options.WorkspaceID)
+		if workspace.CheckoutPath == "" || !workspace.LinkedWorktree {
+			return RemoveResult{}, fmt.Errorf("workspace %s is not a linked Herdr worktree", options.WorkspaceID)
+		}
 	}
 	var logs []string
 	defer func() {
@@ -58,22 +66,31 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 			result.AsyncLogs = logs
 		}
 	}()
-	if !options.Force {
-		if err := safeToRemove(workspace.CheckoutPath); err != nil {
-			return RemoveResult{}, err
-		}
-	}
-
 	gitDir, commonDir, root, err := metadata(workspace.CheckoutPath)
 	if err != nil {
 		return RemoveResult{}, err
 	}
 	if filepath.Dir(gitDir) != filepath.Join(commonDir, "worktrees") {
-		return RemoveResult{}, fmt.Errorf("refusing unexpected worktree metadata path %s", gitDir)
+		return RemoveResult{}, fmt.Errorf("%s is not a linked worktree (metadata: %s)", root, gitDir)
+	}
+	if client == nil {
+		workspace.CheckoutPath = root
+	}
+	if !options.Force {
+		if err := safeToRemove(workspace.CheckoutPath, gitDir); err != nil {
+			return RemoveResult{}, err
+		}
 	}
 	allocationPath, err := canonicalWorktreePath(workspace.CheckoutPath)
 	if err != nil {
 		return RemoveResult{}, fmt.Errorf("resolve port allocation path: %w", err)
+	}
+	var closeSession func() error
+	if options.PrepareClose != nil {
+		closeSession, err = options.PrepareClose(allocationPath, gitDir)
+		if err != nil {
+			return RemoveResult{}, fmt.Errorf("inspect worktree session: %w", err)
+		}
 	}
 	source, err := primaryWorktree(root)
 	cfg := config.Config{LocalDNS: config.LocalDNS{Domain: config.DefaultLocalDNSDomain}}
@@ -105,7 +122,11 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 	if err != nil {
 		return RemoveResult{}, fmt.Errorf("read worktree metadata: %w", err)
 	}
-	if strings.TrimSpace(string(metadataPath)) != filepath.Join(root, ".git") {
+	backlink := strings.TrimSuffix(string(metadataPath), "\n")
+	if !filepath.IsAbs(backlink) {
+		backlink = filepath.Join(gitDir, backlink)
+	}
+	if !samePath(backlink, filepath.Join(root, ".git")) {
 		return RemoveResult{}, fmt.Errorf("worktree metadata does not point to %s", root)
 	}
 
@@ -149,8 +170,14 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 	}
 	// Closing the caller's workspace can terminate this process. Finish all
 	// cleanup and launch detached jobs before making this final Herdr call.
-	if _, err := client.Run("workspace", "close", options.WorkspaceID); err != nil {
-		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("worktree removed but workspace close failed: %w", err))
+	var closeErr error
+	if client != nil {
+		_, closeErr = client.Run("workspace", "close", options.WorkspaceID)
+	} else if closeSession != nil {
+		closeErr = closeSession()
+	}
+	if closeErr != nil {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("worktree removed but workspace close failed: %w", closeErr))
 	}
 	if cleanupErr != nil {
 		return RemoveResult{}, cleanupErr
@@ -158,17 +185,13 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 	return RemoveResult{WorkspaceID: options.WorkspaceID, Path: workspace.CheckoutPath, AsyncLogs: logs}, nil
 }
 
-func safeToRemove(path string) error {
-	gitDir, _, _, err := metadata(path)
-	if err != nil {
-		return fmt.Errorf("inspect worktree metadata: %w", err)
-	}
+func safeToRemove(path, gitDir string) error {
 	if _, err := os.Stat(filepath.Join(gitDir, "locked")); err == nil {
 		return fmt.Errorf("%w: %s", errLocked, path)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("inspect worktree lock: %w", err)
 	}
-	status, err := gitOutput(path, "status", "--porcelain", "--untracked-files=normal")
+	status, err := gitOutput(path, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
 	if err != nil {
 		return err
 	}
@@ -176,6 +199,17 @@ func safeToRemove(path string) error {
 		return fmt.Errorf("%w: %s (use --force to delete)", errDirty, path)
 	}
 	return nil
+}
+
+func LinkedMetadataDir(path string) (string, error) {
+	gitDir, commonDir, root, err := metadata(path)
+	if err != nil {
+		return "", err
+	}
+	if filepath.Dir(gitDir) != filepath.Join(commonDir, "worktrees") {
+		return "", fmt.Errorf("%s is not a linked worktree (metadata: %s)", root, gitDir)
+	}
+	return gitDir, nil
 }
 
 func metadata(path string) (string, string, string, error) {

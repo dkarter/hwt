@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -26,15 +27,19 @@ type Client interface {
 }
 
 type Options struct {
-	CWD        string
-	Selector   string
-	Repository string
-	Remote     string
-	Focus      bool
-	Reuse      bool
-	Path       string
-	Label      string
-	ReviewArgs []string
+	CWD         string
+	Selector    string
+	Repository  string
+	Remote      string
+	Focus       bool
+	Reuse       bool
+	Path        string
+	Label       string
+	ReviewArgs  []string
+	OpenSession func(path, label string, focus bool, command []string) (herdr.Session, error)
+	Input       io.Reader
+	Output      io.Writer
+	ErrorOutput io.Writer
 }
 
 type Identity struct {
@@ -62,6 +67,7 @@ type Result struct {
 	Path        string   `json:"path,omitempty"`
 	WorkspaceID string   `json:"workspace_id,omitempty"`
 	PaneID      string   `json:"pane_id,omitempty"`
+	TerminalID  string   `json:"terminal_id,omitempty"`
 	Reused      bool     `json:"reused"`
 	Launch      Launch   `json:"review_command"`
 }
@@ -101,9 +107,9 @@ func openTarget(client Client, options Options, deps dependencies, startReview b
 	if err != nil {
 		return Result{}, fmt.Errorf("resolve repository root: %w", err)
 	}
-	source, err := client.SourceCheckout(repoRoot)
+	source, err := worktree.SourceCheckout(client, repoRoot)
 	if err != nil {
-		return Result{}, fmt.Errorf("resolve primary checkout through Herdr: %w", err)
+		return Result{}, fmt.Errorf("resolve primary checkout: %w", err)
 	}
 	cfg, _, err := config.Load(source)
 	if err != nil {
@@ -165,6 +171,15 @@ func openTarget(client Client, options Options, deps dependencies, startReview b
 	if actual != commit && !options.Reuse {
 		return result, fmt.Errorf("opened worktree %s is at %s, not requested commit %s; refusing to launch", result.Path, actual, commit)
 	}
+	if client == nil {
+		if label == "" {
+			label = result.Branch
+		}
+		if !startReview {
+			result.Launch.Status = "not_requested"
+		}
+		return launchLocal(result, options, label, reviewCommand, deps.findTool)
+	}
 	if !startReview {
 		result.Launch.Status = "not_requested"
 		return result, nil
@@ -203,6 +218,44 @@ func openTarget(client Client, options Options, deps dependencies, startReview b
 		result.PaneID = idlePane
 	}
 	return launch(client, result, reviewCommand, deps.findTool, deps.runGit)
+}
+
+func launchLocal(result Result, options Options, label string, command []string, locate func(string, string) error) (Result, error) {
+	fail := func(err error) (Result, error) {
+		if command != nil {
+			result.Launch.Status = "failed"
+			result.Launch.Error = err.Error()
+		}
+		return result, fmt.Errorf("worktree is ready at %s, but launch failed: %w", result.Path, err)
+	}
+	if command != nil {
+		if err := locate(result.Path, command[0]); err != nil {
+			return fail(err)
+		}
+	}
+	if options.OpenSession != nil {
+		session, err := options.OpenSession(result.Path, label, options.Focus, command)
+		result.WorkspaceID, result.PaneID, result.TerminalID = session.WorkspaceID, session.PaneID, session.TerminalID
+		if err != nil {
+			return fail(err)
+		}
+		if command != nil {
+			result.Launch.Status = "launched"
+			if session.Reused {
+				result.Launch.Status = "already_open"
+			}
+		}
+	} else if command != nil {
+		cmd := exec.Command(command[0], command[1:]...)
+		cmd.Dir = result.Path
+		cmd.Env = gitutil.Environment()
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = options.Input, options.Output, options.ErrorOutput
+		if err := cmd.Run(); err != nil {
+			return fail(err)
+		}
+		result.Launch.Status = "completed"
+	}
+	return result, nil
 }
 
 func expandReviewCommand(command []string, identity Identity) ([]string, error) {

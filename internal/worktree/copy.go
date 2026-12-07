@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/dkarter/hwt/internal/config"
 	"golang.org/x/sys/unix"
@@ -135,23 +134,17 @@ func writeCopyMarker(gitDir, marker string, completed copyMarker) error {
 }
 
 func primaryWorktree(cwd string) (string, error) {
-	output, err := gitOutput(cwd, "worktree", "list", "--porcelain", "-z")
+	items, err := gitWorktrees(cwd)
 	if err != nil {
 		return "", fmt.Errorf("list Git worktrees: %w", err)
 	}
-	fields := strings.Split(output, "\x00")
-	if len(fields) == 0 || !strings.HasPrefix(fields[0], "worktree ") {
+	if len(items) == 0 {
 		return "", errors.New("Git did not report a primary worktree")
 	}
-	for _, field := range fields[1:] {
-		if field == "" {
-			break
-		}
-		if field == "bare" {
-			return "", errors.New("cannot copy configured files from a bare primary repository")
-		}
+	if items[0].bare {
+		return "", errors.New("cannot copy configured files from a bare primary repository")
 	}
-	return strings.TrimPrefix(fields[0], "worktree "), nil
+	return items[0].Path, nil
 }
 
 func samePath(left, right string) bool {

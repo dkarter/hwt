@@ -4,7 +4,7 @@
 
 # hwt
 
-`hwt` turns a Git branch into a configured [Herdr](https://herdr.dev) workspace, ready for you or a coding agent to start work.
+`hwt` turns a Git branch into a configured worktree, ready for you or a coding agent to start work. It runs in a plain shell or integrates with [Herdr](https://herdr.dev).
 
 **[Website](https://hwt.doriankarter.com/) · [Documentation](https://hwt.doriankarter.com/docs/)**
 
@@ -26,11 +26,17 @@ mise use -g github:dkarter/hwt
 
 ## Quick start
 
-Create a worktree and Herdr workspace from the current branch:
+Create a worktree from the current branch:
 
 ```bash
 hwt create feature/my-change
 ```
+
+HWT detects the current environment. In Herdr Native it opens a space; in
+Herdr Core it starts a persistent terminal and prints the ID for `hc attach`.
+In a plain shell it creates the checkout and prints its path. Use
+`--backend git` to get that behavior from any terminal, or select
+`--backend native`, `--backend core`, or `--backend herdr` explicitly.
 
 Check out an existing remote branch or PR with the same setup, without a reviewer:
 
@@ -144,17 +150,20 @@ The schema is available at [`schema/herdr-worktree.schema.json`](schema/herdr-wo
 
 </details>
 
-Remove it from inside its workspace:
+Remove it from inside the worktree:
 
 ```bash
 hwt remove
 ```
 
+The Git, Native, and Core backends also accept `hwt remove --cwd /path/to/worktree`.
+Without a multiplexer, `hwt review` runs the configured reviewer in the current terminal.
+
 See the [quick start](https://hwt.doriankarter.com/docs/quick-start/) for configuration, validation, and other common workflows.
 
 ## Herdr plugin
 
-Install the official plugin to create and safely remove configured worktrees from Herdr:
+Install the official plugin to create and safely remove configured worktrees from the legacy `herdr` TUI:
 
 ```bash
 hwt plugin install
