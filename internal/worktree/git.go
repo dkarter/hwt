@@ -2,6 +2,7 @@ package worktree
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -88,13 +89,13 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 		return herdr.Created{}, err
 	}
 	if exists {
-		err = gitRun(source, "worktree", "add", "--", path, options.Branch)
+		err = gitRun(source, "worktree", "add", "--no-checkout", "--", path, options.Branch)
 	} else {
 		base, resolveErr := gitOutput(source, "rev-parse", "--verify", "--end-of-options", options.Base+"^{commit}")
 		if resolveErr != nil {
 			return herdr.Created{}, fmt.Errorf("resolve base %q: %w", options.Base, resolveErr)
 		}
-		err = gitRun(source, "worktree", "add", "-b", options.Branch, "--", path, base)
+		err = gitRun(source, "worktree", "add", "--no-checkout", "-b", options.Branch, "--", path, base)
 	}
 	if err != nil {
 		return herdr.Created{}, err
@@ -102,5 +103,33 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 	if canonical, err := filepath.EvalSymlinks(path); err == nil {
 		path = canonical
 	}
+	// Git can return a checkout hook error after registering the worktree.
+	// Allocate first so we can identify this checkout before running the hook.
+	link := filepath.Join(path, ".git")
+	allocated, err := os.Lstat(link)
+	if err != nil {
+		return herdr.Created{}, fmt.Errorf("inspect allocated Git worktree: %w", err)
+	}
+	if err := checkoutGitWorktree(path); err != nil {
+		current, statErr := os.Lstat(link)
+		if statErr != nil || !os.SameFile(allocated, current) {
+			return herdr.Created{}, fmt.Errorf("checkout failed and the worktree at %s changed before rollback: %w", path, err)
+		}
+		if rollbackErr := gitRun(source, "worktree", "remove", "--force", "--", path); rollbackErr != nil {
+			return herdr.Created{}, fmt.Errorf("checkout failed: %w; rollback worktree: %w", err, rollbackErr)
+		}
+		return herdr.Created{}, err
+	}
 	return herdr.Created{Path: path}, nil
+}
+
+func checkoutGitWorktree(path string) error {
+	head, err := gitOutput(path, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return err
+	}
+	if err := gitRun(path, "read-tree", "-m", "-u", head); err != nil {
+		return err
+	}
+	return gitRun(path, "hook", "run", "--ignore-missing", "post-checkout", "--", strings.Repeat("0", len(head)), head, "1")
 }

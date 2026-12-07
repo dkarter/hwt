@@ -1,10 +1,49 @@
 package e2e
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestWT020_GitCheckoutHookFailureAllowsCreateRetry(t *testing.T) {
+	s := newSandbox(t)
+	repo := s.repo()
+	path := filepath.Join(s.root, "retry")
+	other := s.linked(repo, "other")
+	mustWrite(t, filepath.Join(repo, ".herdr-worktree.yaml"), "post_create: ['printf ready > setup.txt']\n", 0o600)
+	hook := filepath.Join(repo, ".git", "hooks", "post-checkout")
+	mustWrite(t, hook, "#!/bin/sh\nprintf 'checkout hook failed\\n' >&2\nexit 1\n", 0o700)
+	if _, _, err := s.command(repo, "create", "retry", "--path", other); err == nil {
+		t.Fatal("create succeeded at an occupied worktree path")
+	}
+	if branch := s.git(other, "branch", "--show-current"); branch != "other" {
+		t.Fatalf("occupied worktree branch = %q, want other", branch)
+	}
+	if _, stderr, err := s.command(repo, "create", "retry", "--path", path); err == nil || !strings.Contains(stderr, "checkout hook failed") {
+		t.Fatalf("expected checkout hook failure: %v: %s", err, stderr)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("failed checkout still exists: %v", err)
+	}
+	if strings.Contains(s.git(repo, "worktree", "list", "--porcelain"), "refs/heads/retry") {
+		t.Fatal("failed checkout is still registered")
+	}
+	mustWrite(t, hook, `#!/bin/sh
+set -eu
+test -f README
+test "$3" = 1
+test "$2" = "$(git rev-parse HEAD)"
+case "$1" in ''|*[!0]*) exit 1;; esac
+test "${#1}" = "${#2}"
+printf hook-ran > checkout-hook.txt
+`, 0o700)
+	s.run(repo, "create", "retry", "--path", path)
+	if mustRead(t, filepath.Join(path, "checkout-hook.txt")) != "hook-ran" || mustRead(t, filepath.Join(path, "setup.txt")) != "ready" {
+		t.Fatal("retry did not run the checkout and setup hooks")
+	}
+}
 
 func TestWT020_GitBackendLifecycleWithoutHerdr(t *testing.T) {
 	s := newSandbox(t)
