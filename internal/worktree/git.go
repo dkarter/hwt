@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -109,7 +110,16 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 		if err != nil {
 			return herdr.Created{}, fmt.Errorf("resolve base %q: %w", options.Base, err)
 		}
-		args = append(args, "-b", options.Branch, "--", path, base)
+		if options.Ticket != "" {
+			// Git may delete the worktree registration on a checkout failure.
+			// Create the ticket branch separately so we know if we own it.
+			if err := gitRun(source, "branch", "--", options.Branch, base); err != nil {
+				return herdr.Created{}, err
+			}
+			args = append(args, "--", path, options.Branch)
+		} else {
+			args = append(args, "-b", options.Branch, "--", path, base)
+		}
 	}
 	err = gitRun(source, args...)
 	if canonical, err := filepath.EvalSymlinks(path); err == nil {
@@ -140,7 +150,22 @@ func rollbackGitAllocation(source, path string, options CreateOptions, base, loc
 		}
 	}
 	if !ownsCheckout {
-		return nil
+		if options.Ticket == "" || branchCheckouts != 0 {
+			return nil
+		}
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		ref, err := gitOutput(source, "rev-parse", "--verify", "refs/heads/"+options.Branch)
+		if err != nil || ref != base {
+			return nil
+		}
+		// Git cleaned up an allocation that failed before post-checkout.
+		// Reserve the branch again without checking out files or firing the hook.
+		if err := gitRun(source, "worktree", "add", "--no-checkout", "--lock", "--reason", lockReason, "--", path, options.Branch); err != nil {
+			return fmt.Errorf("reserve failed ticket checkout for rollback: %w", err)
+		}
+		branchCheckouts = 1
 	}
 	var branchErr error
 	if options.Ticket != "" && branchCheckouts == 1 {

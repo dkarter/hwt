@@ -111,6 +111,36 @@ done
 	}
 }
 
+func TestWT020_TicketCanRetryAfterGitFilterFailure(t *testing.T) {
+	s := newSandbox(t)
+	repo := s.repo()
+	path := filepath.Join(s.root, "ticket")
+	s.tool("ticket-branch", `printf '%s\n' '{"branchName":"ticket"}'`)
+	mustWrite(t, filepath.Join(repo, ".herdr-worktree.yaml"), `
+ticket_commands:
+  default:
+    command: [ticket-branch]
+    output:
+      branch: branchName
+`, 0o600)
+	mustWrite(t, filepath.Join(repo, ".gitattributes"), "README filter=hwt-test\n", 0o600)
+	s.git(repo, "add", ".gitattributes")
+	s.git(repo, "commit", "-m", "add filter fixture")
+	s.git(repo, "config", "filter.hwt-test.smudge", "/usr/bin/false")
+	s.git(repo, "config", "filter.hwt-test.required", "true")
+	if _, stderr, err := s.command(repo, "create", "--ticket", "--path", path); err == nil || !strings.Contains(stderr, "smudge filter") {
+		t.Fatalf("expected smudge filter failure: %v: %s", err, stderr)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("failed checkout still exists: %v", err)
+	}
+	s.git(repo, "config", "filter.hwt-test.smudge", "/bin/cat")
+	s.run(repo, "create", "--ticket", "--path", path)
+	if got := mustRead(t, filepath.Join(path, "README")); got != "initial\n" {
+		t.Fatalf("retried checkout content = %q", got)
+	}
+}
+
 func TestWT020_GitBackendLifecycleWithoutHerdr(t *testing.T) {
 	s := newSandbox(t)
 	repo := s.repo()
