@@ -9,8 +9,10 @@ description: Safely remove linked worktrees without waiting for large dependency
 hwt remove [flags]
 ```
 
-Run it from the linked worktree or provide its path. In the Herdr TUI,
-use the workspace ID instead of a path:
+In a plain shell, Herdr Native, or Herdr Core, run it from the linked worktree
+or provide its path. In the Herdr TUI, bare `hwt remove` targets the current
+workspace regardless of the current directory. To remove another workspace,
+pass its ID explicitly:
 
 ```sh
 hwt remove --cwd /path/to/worktree

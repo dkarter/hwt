@@ -150,7 +150,7 @@ The schema is available at [`schema/herdr-worktree.schema.json`](schema/herdr-wo
 
 </details>
 
-Remove it from inside the worktree:
+Remove it from inside the worktree. In the Herdr TUI, run the command in the workspace you want to remove; the current directory does not select the target.
 
 ```bash
 hwt remove

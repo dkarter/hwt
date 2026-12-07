@@ -59,7 +59,10 @@ From inside the worktree:
 hwt remove
 ```
 
-From elsewhere, provide its path. In the Herdr TUI, use the workspace ID instead:
+In the Herdr TUI, run bare `hwt remove` from the workspace you want to remove.
+Changing directories does not change which workspace it targets.
+
+From elsewhere, provide the checkout path or, in the Herdr TUI, the workspace ID:
 
 ```sh
 hwt remove --cwd /path/to/worktree
