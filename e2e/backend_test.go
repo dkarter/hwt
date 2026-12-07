@@ -12,6 +12,9 @@ func TestWT020_GitCheckoutHookFailureAllowsCreateRetry(t *testing.T) {
 	repo := s.repo()
 	path := filepath.Join(s.root, "retry")
 	other := s.linked(repo, "other")
+	mustWrite(t, filepath.Join(repo, "packages", "README"), "package\n", 0o600)
+	s.git(repo, "add", "packages/README")
+	s.git(repo, "commit", "-m", "add package fixture")
 	mustWrite(t, filepath.Join(repo, ".herdr-worktree.yaml"), "post_create: ['printf ready > setup.txt']\n", 0o600)
 	hook := filepath.Join(repo, ".git", "hooks", "post-checkout")
 	mustWrite(t, hook, "#!/bin/sh\nprintf 'checkout hook failed\\n' >&2\nexit 1\n", 0o700)
@@ -33,6 +36,7 @@ func TestWT020_GitCheckoutHookFailureAllowsCreateRetry(t *testing.T) {
 	mustWrite(t, hook, `#!/bin/sh
 set -eu
 test -f README
+test "$(git -C packages rev-parse --show-toplevel)" = "$(pwd -P)"
 test "$3" = 1
 test "$2" = "$(git rev-parse HEAD)"
 case "$1" in ''|*[!0]*) exit 1;; esac
@@ -70,6 +74,20 @@ ticket_commands:
 			script := "#!/bin/sh\nset -e\n"
 			if changed {
 				script += "git update-ref HEAD refs/heads/main\n"
+			} else {
+				marker := filepath.Join(s.root, "branch-rollback")
+				s.env = append(s.env, "HWT_TEST_BRANCH_ROLLBACK="+marker)
+				mustWrite(t, filepath.Join(repo, ".git", "hooks", "reference-transaction"), `#!/bin/sh
+test "$1" = prepared || exit 0
+while read -r old new ref; do
+  test "$ref" = refs/heads/ticket || continue
+  case "$new" in ''|*[!0]*) continue;; esac
+  case "$(git worktree list --porcelain)" in
+    *'branch refs/heads/ticket'*) printf registered > "$HWT_TEST_BRANCH_ROLLBACK" ;;
+    *) exit 1 ;;
+  esac
+done
+`, 0o700)
 			}
 			mustWrite(t, hook, script+"exit 1\n", 0o700)
 			if _, _, err := s.command(repo, "create", "--ticket", "--base", base, "--path", path); err == nil {
@@ -80,6 +98,9 @@ ticket_commands:
 					t.Fatalf("ticket branch = %s, want %s", got, later)
 				}
 				return
+			}
+			if got := mustRead(t, filepath.Join(s.root, "branch-rollback")); got != "registered" {
+				t.Fatalf("branch rollback marker = %q", got)
 			}
 			mustWrite(t, hook, "#!/bin/sh\nexit 0\n", 0o700)
 			s.run(repo, "create", "--ticket", "--base", base, "--path", path)

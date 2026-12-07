@@ -40,6 +40,9 @@ func reuseExisting(client Client, source string, options CreateOptions, cfg conf
 		var records []gitWorktree
 		records, err = gitWorktrees(source)
 		for _, record := range records {
+			if record.Branch == options.Branch && strings.HasPrefix(record.lockReason, gitAllocationLockPrefix) {
+				return CreateResult{}, false, fmt.Errorf("worktree %s is locked for checkout by HWT; inspect the lock before retrying", record.Path)
+			}
 			items = append(items, record.Worktree)
 		}
 	} else {

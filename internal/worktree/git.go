@@ -1,13 +1,16 @@
 package worktree
 
 import (
+	"crypto/rand"
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/dkarter/hwt/internal/herdr"
 )
+
+const gitAllocationLockPrefix = "hwt-creating-"
 
 func SourceCheckout(client Client, cwd string) (string, error) {
 	if client != nil {
@@ -18,8 +21,9 @@ func SourceCheckout(client Client, cwd string) (string, error) {
 
 type gitWorktree struct {
 	herdr.Worktree
-	bare   bool
-	locked bool
+	bare       bool
+	locked     bool
+	lockReason string
 }
 
 func gitWorktrees(cwd string) ([]gitWorktree, error) {
@@ -47,6 +51,7 @@ func gitWorktrees(cwd string) ([]gitWorktree, error) {
 				item.bare = true
 			case "locked":
 				item.locked = true
+				item.lockReason = value
 			}
 		}
 		items = append(items, item)
@@ -88,77 +93,71 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 	if err != nil {
 		return herdr.Created{}, err
 	}
+	if exists && options.Ticket != "" {
+		return herdr.Created{}, fmt.Errorf("ticket command returned branch %q, but that local branch already exists", options.Branch)
+	}
+	// Git can fail in post-checkout after it has registered the worktree.
+	// Give this allocation a unique lock reason so we can identify it even
+	// on failure, while leaving checkout and hook execution to Git.
+	lockReason := gitAllocationLockPrefix + rand.Text()
+	args := []string{"worktree", "add", "--lock", "--reason", lockReason}
 	var base string
 	if exists {
-		err = gitRun(source, "worktree", "add", "--no-checkout", "--", path, options.Branch)
+		args = append(args, "--", path, options.Branch)
 	} else {
 		base, err = gitOutput(source, "rev-parse", "--verify", "--end-of-options", options.Base+"^{commit}")
 		if err != nil {
 			return herdr.Created{}, fmt.Errorf("resolve base %q: %w", options.Base, err)
 		}
-		err = gitRun(source, "worktree", "add", "--no-checkout", "-b", options.Branch, "--", path, base)
+		args = append(args, "-b", options.Branch, "--", path, base)
 	}
-	if err != nil {
-		return herdr.Created{}, err
-	}
+	err = gitRun(source, args...)
 	if canonical, err := filepath.EvalSymlinks(path); err == nil {
 		path = canonical
 	}
-	// Git can return a checkout hook error after registering the worktree.
-	// Allocate first so we can identify this checkout before running the hook.
-	link := filepath.Join(path, ".git")
-	allocated, err := os.Lstat(link)
 	if err != nil {
-		return herdr.Created{}, fmt.Errorf("inspect allocated Git worktree: %w", err)
+		return herdr.Created{}, errors.Join(err, rollbackGitAllocation(source, path, options, base, lockReason))
 	}
-	if err := checkoutGitWorktree(path); err != nil {
-		current, statErr := os.Lstat(link)
-		if statErr != nil || !os.SameFile(allocated, current) {
-			return herdr.Created{}, fmt.Errorf("checkout failed and the worktree at %s changed before rollback: %w", path, err)
-		}
-		if rollbackErr := gitRun(source, "worktree", "remove", "--force", "--", path); rollbackErr != nil {
-			return herdr.Created{}, fmt.Errorf("checkout failed: %w; rollback worktree: %w", err, rollbackErr)
-		}
-		if options.Ticket != "" && !exists {
-			if rollbackErr := rollbackTicketBranch(source, options.Branch, base); rollbackErr != nil {
-				return herdr.Created{}, fmt.Errorf("checkout failed: %w; rollback ticket branch: %w", err, rollbackErr)
-			}
-		}
-		return herdr.Created{}, err
+	if err := gitRun(source, "worktree", "unlock", "--", path); err != nil {
+		return herdr.Created{}, errors.Join(err, rollbackGitAllocation(source, path, options, base, lockReason))
 	}
 	return herdr.Created{Path: path}, nil
 }
 
-func rollbackTicketBranch(source, branch, original string) error {
-	ref := "refs/heads/" + branch
-	current, err := gitOutput(source, "rev-parse", "--verify", ref)
-	if err != nil {
-		return err
-	}
-	if current != original {
-		return nil
-	}
-	// A ticket retry requires a new branch. Keep the branch if the hook
-	// advanced it or another checkout now uses it.
+func rollbackGitAllocation(source, path string, options CreateOptions, base, lockReason string) error {
 	worktrees, err := gitWorktrees(source)
 	if err != nil {
-		return err
+		return fmt.Errorf("inspect worktrees for rollback: %w", err)
 	}
+	ownsCheckout := false
+	branchCheckouts := 0
 	for _, worktree := range worktrees {
-		if worktree.Branch == branch {
-			return nil
+		if worktree.Linked && worktree.lockReason == lockReason && samePath(worktree.Path, path) {
+			ownsCheckout = true
+		}
+		if worktree.Branch == options.Branch {
+			branchCheckouts++
 		}
 	}
-	return gitRun(source, "update-ref", "--no-deref", "-d", ref, original)
-}
-
-func checkoutGitWorktree(path string) error {
-	head, err := gitOutput(path, "rev-parse", "--verify", "HEAD")
-	if err != nil {
-		return err
+	if !ownsCheckout {
+		return nil
 	}
-	if err := gitRun(path, "read-tree", "-m", "-u", head); err != nil {
-		return err
+	var branchErr error
+	if options.Ticket != "" && branchCheckouts == 1 {
+		ref := "refs/heads/" + options.Branch
+		head, headErr := gitOutput(path, "symbolic-ref", "--quiet", "HEAD")
+		current, currentErr := gitOutput(source, "rev-parse", "--verify", ref)
+		if headErr == nil && head == ref && currentErr == nil && current == base {
+			// Keep this checkout registered until the compare-and-delete,
+			// so another checkout cannot claim the branch while we own it.
+			if err := gitRun(source, "update-ref", "--no-deref", "-d", ref, base); err != nil {
+				branchErr = fmt.Errorf("rollback ticket branch: %w", err)
+			}
+		}
 	}
-	return gitRun(path, "hook", "run", "--ignore-missing", "post-checkout", "--", strings.Repeat("0", len(head)), head, "1")
+	removeErr := gitRun(source, "worktree", "remove", "--force", "--force", "--", path)
+	if removeErr != nil {
+		removeErr = fmt.Errorf("rollback worktree: %w", removeErr)
+	}
+	return errors.Join(branchErr, removeErr)
 }
