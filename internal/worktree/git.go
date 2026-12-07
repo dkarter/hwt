@@ -88,12 +88,13 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 	if err != nil {
 		return herdr.Created{}, err
 	}
+	var base string
 	if exists {
 		err = gitRun(source, "worktree", "add", "--no-checkout", "--", path, options.Branch)
 	} else {
-		base, resolveErr := gitOutput(source, "rev-parse", "--verify", "--end-of-options", options.Base+"^{commit}")
-		if resolveErr != nil {
-			return herdr.Created{}, fmt.Errorf("resolve base %q: %w", options.Base, resolveErr)
+		base, err = gitOutput(source, "rev-parse", "--verify", "--end-of-options", options.Base+"^{commit}")
+		if err != nil {
+			return herdr.Created{}, fmt.Errorf("resolve base %q: %w", options.Base, err)
 		}
 		err = gitRun(source, "worktree", "add", "--no-checkout", "-b", options.Branch, "--", path, base)
 	}
@@ -118,9 +119,37 @@ func addGitWorktree(source, path string, options CreateOptions) (herdr.Created, 
 		if rollbackErr := gitRun(source, "worktree", "remove", "--force", "--", path); rollbackErr != nil {
 			return herdr.Created{}, fmt.Errorf("checkout failed: %w; rollback worktree: %w", err, rollbackErr)
 		}
+		if options.Ticket != "" && !exists {
+			if rollbackErr := rollbackTicketBranch(source, options.Branch, base); rollbackErr != nil {
+				return herdr.Created{}, fmt.Errorf("checkout failed: %w; rollback ticket branch: %w", err, rollbackErr)
+			}
+		}
 		return herdr.Created{}, err
 	}
 	return herdr.Created{Path: path}, nil
+}
+
+func rollbackTicketBranch(source, branch, original string) error {
+	ref := "refs/heads/" + branch
+	current, err := gitOutput(source, "rev-parse", "--verify", ref)
+	if err != nil {
+		return err
+	}
+	if current != original {
+		return nil
+	}
+	// A ticket retry requires a new branch. Keep the branch if the hook
+	// advanced it or another checkout now uses it.
+	worktrees, err := gitWorktrees(source)
+	if err != nil {
+		return err
+	}
+	for _, worktree := range worktrees {
+		if worktree.Branch == branch {
+			return nil
+		}
+	}
+	return gitRun(source, "update-ref", "--no-deref", "-d", ref, original)
 }
 
 func checkoutGitWorktree(path string) error {

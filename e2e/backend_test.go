@@ -45,6 +45,51 @@ printf hook-ran > checkout-hook.txt
 	}
 }
 
+func TestWT020_TicketCheckoutHookFailurePreservesChangedBranch(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		name := "unchanged branch can be retried"
+		if changed {
+			name = "changed branch is kept"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := newSandbox(t)
+			repo := s.repo()
+			base := s.git(repo, "rev-parse", "HEAD")
+			s.git(repo, "commit", "--allow-empty", "-m", "later commit")
+			later := s.git(repo, "rev-parse", "HEAD")
+			path := filepath.Join(s.root, "ticket")
+			s.tool("ticket-branch", `printf '%s\n' '{"branchName":"ticket"}'`)
+			mustWrite(t, filepath.Join(repo, ".herdr-worktree.yaml"), `
+ticket_commands:
+  default:
+    command: [ticket-branch]
+    output:
+      branch: branchName
+`, 0o600)
+			hook := filepath.Join(repo, ".git", "hooks", "post-checkout")
+			script := "#!/bin/sh\nset -e\n"
+			if changed {
+				script += "git update-ref HEAD refs/heads/main\n"
+			}
+			mustWrite(t, hook, script+"exit 1\n", 0o700)
+			if _, _, err := s.command(repo, "create", "--ticket", "--base", base, "--path", path); err == nil {
+				t.Fatal("expected checkout hook failure")
+			}
+			if changed {
+				if got := s.git(repo, "rev-parse", "refs/heads/ticket"); got != later {
+					t.Fatalf("ticket branch = %s, want %s", got, later)
+				}
+				return
+			}
+			mustWrite(t, hook, "#!/bin/sh\nexit 0\n", 0o700)
+			s.run(repo, "create", "--ticket", "--base", base, "--path", path)
+			if got := s.git(path, "rev-parse", "HEAD"); got != base {
+				t.Fatalf("retried checkout = %s, want %s", got, base)
+			}
+		})
+	}
+}
+
 func TestWT020_GitBackendLifecycleWithoutHerdr(t *testing.T) {
 	s := newSandbox(t)
 	repo := s.repo()
