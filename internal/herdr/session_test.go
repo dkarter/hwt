@@ -6,6 +6,33 @@ import (
 	"testing"
 )
 
+func TestCoreIgnoresRemoteTerminalsWithMatchingPaths(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	hc := filepath.Join(dir, "hc")
+	script := `#!/bin/sh
+case "$1" in
+  ls) printf '%s' '{"terminals":[{"address":"remote/t1"},{"address":"t2"}]}' ;;
+  kill) test "$2" = t2 ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(hc, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	session, err := OpenCore(dir, nil)
+	if err != nil || session.TerminalID != "t2" || !session.Reused {
+		t.Fatalf("open = %#v, %v", session, err)
+	}
+	closeSession, err := PrepareCloseCore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := closeSession(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNativeReviewRecognizesStartupAndShellReturn(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)

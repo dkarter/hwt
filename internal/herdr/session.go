@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -225,7 +226,11 @@ func coreTerminals(path string, reviewOnly bool) ([]coreTerminal, error) {
 		Terminals []coreTerminal `json:"terminals"`
 	}
 	err := runJSON("hc", &reply, args...)
-	return reply.Terminals, err
+	// Core also lists terminals on connected machines. Worktree paths are local.
+	locals := slices.DeleteFunc(reply.Terminals, func(terminal coreTerminal) bool {
+		return terminal.Address == "" || strings.Contains(terminal.Address, "/")
+	})
+	return locals, err
 }
 
 func OpenCore(path string, review []string) (Session, error) {
