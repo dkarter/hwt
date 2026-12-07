@@ -24,6 +24,7 @@ import (
 
 type app struct {
 	herdrBin   string
+	backend    string
 	version    string
 	resolveURL func(namedurl.Options) (namedurl.Result, error)
 	openURL    func(string) error
@@ -41,12 +42,13 @@ func newCommand(version string, resolveURL func(namedurl.Options) (namedurl.Resu
 	a := &app{herdrBin: herdrBin, version: version, resolveURL: resolveURL, openURL: openURL}
 	root := &cobra.Command{
 		Use:           "hwt",
-		Short:         "Frictionless Herdr worktree orchestration",
+		Short:         "Create and manage configured Git worktrees",
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().StringVar(&a.herdrBin, "herdr-bin", herdrBin, "path to the Herdr executable")
+	root.PersistentFlags().StringVar(&a.backend, "backend", "auto", "worktree backend: auto, git, herdr, native, or core")
 	root.AddCommand(a.createCommand(), a.reviewCommand(), a.checkoutCommand(), copyCommand(), environmentCommand(), a.removeCommand(), a.listCommand(), a.urlCommand(), dnsCommand(), a.configCommand(), a.pluginCommand(), a.herdrCommand(), schemaCommand(), skillCommand())
 	return root
 }
@@ -64,10 +66,10 @@ func (a *app) targetCommand(name string) *cobra.Command {
 	jsonOutput := false
 	startReview := name == "review"
 	short := "Check out a pull request or branch into a configured worktree"
-	long := "Fetch a pull request or branch and open a Herdr worktree using the original branch name. Runs the complete create lifecycle, including configured file copies, environment preparation, and post_create hooks, without starting a reviewer."
+	long := "Fetch a pull request or branch and open a worktree using the original branch name. Runs the complete create lifecycle, including configured file copies, environment preparation, and post_create hooks, without starting a reviewer."
 	if startReview {
 		short = "Open a pull request or branch in a dedicated review workspace"
-		long = "Fetch a GitHub pull request URL, pull request number, or branch without changing the primary checkout, open a Herdr worktree using the original branch name, and launch the configured review command."
+		long = "Fetch a GitHub pull request URL, pull request number, or branch without changing the primary checkout, open a worktree using the original branch name, and launch the configured review command."
 		long += " Arguments after -- append to the configured review command as literal argv entries; exact {pr_url} entries expand to the PR URL."
 	}
 	use := name + " <pull-request-url|number|branch>"
@@ -95,13 +97,27 @@ func (a *app) targetCommand(name string) *cobra.Command {
 			if startReview {
 				open = review.Run
 			}
-			result, err := open(a.client(), options)
+			backend, err := a.worktreeBackend(cmd)
+			if err != nil {
+				return err
+			}
+			if err := backend.checkFocus(options.Focus); err != nil {
+				return err
+			}
+			if backend.native != nil || backend.core {
+				options.OpenSession = backend.open
+			}
+			options.Input, options.Output, options.ErrorOutput = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
+			if jsonOutput {
+				options.Output = options.ErrorOutput
+			}
+			result, err := open(backend.tui, options)
 			if jsonOutput && (err == nil || result.Path != "") {
 				if encodeErr := worktree.EncodeResult(cmd.OutOrStdout(), result); encodeErr != nil {
 					return errors.Join(err, encodeErr)
 				}
 			} else if result.Path != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s workspace ready at %s (workspace %s, commit %s)\n", name, result.Path, result.WorkspaceID, result.Commit)
+				fmt.Fprintf(cmd.OutOrStdout(), "%s worktree ready at %s (commit %s)%s\n", name, result.Path, result.Commit, sessionSuffix(result.WorkspaceID, result.TerminalID))
 				if err == nil && startReview {
 					fmt.Fprintf(cmd.OutOrStdout(), "Review command: %s\n", result.Launch.Status)
 				}
@@ -116,7 +132,7 @@ func (a *app) targetCommand(name string) *cobra.Command {
 	flags.BoolVar(&options.Focus, "focus", false, "focus the workspace")
 	flags.BoolVar(&options.Reuse, "reuse", false, "open an existing branch or worktree without resetting it")
 	flags.StringVar(&options.Path, "path", "", "override the configured worktree path")
-	flags.StringVar(&options.Label, "label", "", "Herdr workspace label")
+	flags.StringVar(&options.Label, "label", "", "Herdr workspace or space label")
 	flags.BoolVar(&jsonOutput, "json", false, "print machine-readable workspace and launch details")
 	return command
 }
@@ -482,7 +498,7 @@ func (a *app) createCommand() *cobra.Command {
 	jsonOutput := false
 	command := &cobra.Command{
 		Use:   "create [title-or-ticket-input]",
-		Short: "Create and configure a Herdr worktree workspace",
+		Short: "Create and configure a Git worktree",
 		Long: "Create a branch from a positional title, normalizing whitespace to hyphens. With --ticket, HWT runs ticket_commands.default; use --ticket=NAME to select another configured command.\n\n" +
 			"Ticket input is optional for commands that provide an interactive picker. The --branch flag cannot be combined with --ticket or a positional value.",
 		Args: cobra.MaximumNArgs(1),
@@ -503,7 +519,14 @@ func (a *app) createCommand() *cobra.Command {
 					return err
 				}
 			}
-			result, err := worktree.Create(a.client(), options)
+			backend, err := a.worktreeBackend(cmd)
+			if err != nil {
+				return err
+			}
+			if err := backend.checkFocus(options.Focus); err != nil {
+				return err
+			}
+			result, err := worktree.Create(backend.tui, options)
 			if err != nil {
 				var stale *worktree.StaleWorktreeError
 				if jsonOutput && errors.As(err, &stale) {
@@ -511,15 +534,27 @@ func (a *app) createCommand() *cobra.Command {
 				}
 				return err
 			}
+			if backend.native != nil || backend.core {
+				label := options.Label
+				if label == "" {
+					label = result.Branch
+				}
+				session, openErr := backend.open(result.Path, label, options.Focus, nil)
+				result.WorkspaceID, result.PaneID, result.TerminalID = session.WorkspaceID, session.PaneID, session.TerminalID
+				result.ReusedWorkspace = session.Reused && session.WorkspaceID != ""
+				if openErr != nil {
+					err = fmt.Errorf("worktree is ready at %s, but opening it failed: %w", result.Path, openErr)
+				}
+			}
 			if jsonOutput {
-				return worktree.EncodeResult(cmd.OutOrStdout(), result)
+				return errors.Join(err, worktree.EncodeResult(cmd.OutOrStdout(), result))
 			}
 			action := "Created"
 			if result.ReusedWorktree {
 				action = "Reused"
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s %s at %s (workspace %s)\n", action, result.Branch, result.Path, result.WorkspaceID)
-			return nil
+			fmt.Fprintf(cmd.OutOrStdout(), "%s %s at %s%s\n", action, result.Branch, result.Path, sessionSuffix(result.WorkspaceID, result.TerminalID))
+			return err
 		},
 	}
 	flags := command.Flags()
@@ -527,7 +562,7 @@ func (a *app) createCommand() *cobra.Command {
 	flags.StringVar(&options.Base, "base", "", "base ref (defaults to the current branch)")
 	flags.StringVar(&options.CWD, "cwd", "", "repository path (defaults to the current directory)")
 	flags.StringVar(&options.Path, "path", "", "override the configured worktree path")
-	flags.StringVar(&options.Label, "label", "", "Herdr workspace label")
+	flags.StringVar(&options.Label, "label", "", "Herdr workspace or space label")
 	flags.BoolVar(&options.Focus, "focus", false, "focus the workspace, reusing an existing branch checkout")
 	flags.BoolVar(&options.Reuse, "reuse", false, "reuse an existing branch checkout without focusing it")
 	flags.StringVar(&options.Ticket, "ticket", "", "derive the branch with a named ticket command")
@@ -542,10 +577,31 @@ func (a *app) removeCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "remove",
 		Aliases: []string{"rm"},
-		Short:   "Quickly remove a Herdr worktree workspace",
+		Short:   "Quickly remove a linked Git worktree",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			result, err := worktree.Remove(a.client(), options)
+			backend, err := a.worktreeBackend(cmd)
+			if err != nil {
+				return err
+			}
+			if backend.tui != nil && options.CWD != "" {
+				return errors.New("use --workspace with the Herdr TUI backend, or --backend git to remove by path")
+			}
+			if backend.tui == nil {
+				if options.WorkspaceID != "" {
+					return errors.New("--workspace requires the Herdr TUI backend; use --cwd to select a worktree by path")
+				}
+				if options.CWD == "" {
+					options.CWD, err = os.Getwd()
+					if err != nil {
+						return err
+					}
+				}
+			}
+			if backend.native != nil || backend.core {
+				options.PrepareClose = backend.prepareClose
+			}
+			result, err := worktree.Remove(backend.tui, options)
 			if jsonOutput && (err == nil || len(result.AsyncLogs) > 0) {
 				return errors.Join(err, worktree.EncodeResult(cmd.OutOrStdout(), result))
 			}
@@ -555,12 +611,17 @@ func (a *app) removeCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Removed workspace %s at %s\n", result.WorkspaceID, result.Path)
+			if result.WorkspaceID != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "Removed workspace %s at %s\n", result.WorkspaceID, result.Path)
+			} else {
+				fmt.Fprintf(cmd.OutOrStdout(), "Removed %s\n", result.Path)
+			}
 			return nil
 		},
 	}
 	flags := command.Flags()
 	flags.StringVarP(&options.WorkspaceID, "workspace", "w", "", "workspace ID (defaults to the current workspace)")
+	flags.StringVar(&options.CWD, "cwd", "", "linked worktree path (defaults to the current directory; Git, Native, or Core backend)")
 	flags.BoolVarP(&options.Force, "force", "f", false, "remove a dirty or locked worktree")
 	flags.BoolVar(&jsonOutput, "json", false, "print machine-readable output")
 	return command
@@ -570,7 +631,7 @@ func (a *app) listCommand() *cobra.Command {
 	cwd := ""
 	command := &cobra.Command{
 		Use:   "list",
-		Short: "List Herdr worktrees",
+		Short: "List Git worktrees",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cwd == "" {
@@ -580,7 +641,22 @@ func (a *app) listCommand() *cobra.Command {
 					return err
 				}
 			}
-			data, err := a.client().Run("worktree", "list", "--cwd", cwd, "--json")
+			backend, err := a.worktreeBackend(cmd)
+			if err != nil {
+				return err
+			}
+			if backend.tui == nil {
+				var spaces map[string]string
+				if backend.native != nil {
+					spaces = backend.native.Workspaces()
+				}
+				listing, err := worktree.GitListing(cwd, spaces)
+				if err != nil {
+					return err
+				}
+				return worktree.EncodeResult(cmd.OutOrStdout(), listing)
+			}
+			data, err := backend.tui.Run("worktree", "list", "--cwd", cwd, "--json")
 			if err != nil {
 				return err
 			}

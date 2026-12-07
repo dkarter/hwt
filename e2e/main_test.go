@@ -215,7 +215,7 @@ func (s *sandbox) fakeHerdr(repo string) string {
 	s.t.Helper()
 	state := filepath.Join(s.root, "herdr-worktree")
 	log := filepath.Join(s.root, "herdr.log")
-	s.env = append(s.env, "HWT_FAKE_SOURCE="+repo, "HWT_FAKE_STATE="+state, "HWT_FAKE_LOG="+log)
+	s.env = append(s.env, "HERDR_BIN_PATH="+filepath.Join(s.bin, "herdr"), "HWT_FAKE_SOURCE="+repo, "HWT_FAKE_STATE="+state, "HWT_FAKE_LOG="+log)
 	return s.tool("herdr", `
 printf '%s\n' "$*" >> "$HWT_FAKE_LOG"
 if [ "${HWT_FAKE_FAIL:-}" = "$1 $2" ]; then printf 'injected failure\n' >&2; exit 1; fi

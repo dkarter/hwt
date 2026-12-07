@@ -34,9 +34,22 @@ func (e *StaleWorktreeError) Error() string {
 }
 
 func reuseExisting(client Client, source string, options CreateOptions, cfg config.Config, sources config.Sources) (CreateResult, bool, error) {
-	items, err := client.Worktrees(source)
+	var items []herdr.Worktree
+	var err error
+	if client == nil {
+		var records []gitWorktree
+		records, err = gitWorktrees(source)
+		for _, record := range records {
+			if record.Branch == options.Branch && strings.HasPrefix(record.lockReason, gitAllocationLockPrefix) {
+				return CreateResult{}, false, fmt.Errorf("worktree %s is locked for checkout by HWT; inspect the lock before retrying", record.Path)
+			}
+			items = append(items, record.Worktree)
+		}
+	} else {
+		items, err = client.Worktrees(source)
+	}
 	if err != nil {
-		return CreateResult{}, false, fmt.Errorf("inspect Herdr worktrees: %w", err)
+		return CreateResult{}, false, fmt.Errorf("inspect worktrees: %w", err)
 	}
 	var matches []herdr.Worktree
 	for _, item := range items {
@@ -132,7 +145,7 @@ func reuseExisting(client Client, source string, options CreateOptions, cfg conf
 			return fail(fmt.Errorf("reused workspace %s has no panes", workspace.ID))
 		}
 		result.WorkspaceID = workspace.ID
-	} else {
+	} else if client != nil {
 		args := []string{"--cwd", source, "--path", item.Path, "--no-focus", "--json"}
 		if options.Label != "" {
 			args = append(args, "--label", options.Label)
@@ -151,7 +164,7 @@ func reuseExisting(client Client, source string, options CreateOptions, cfg conf
 	if err != nil {
 		return fail(err)
 	}
-	if options.Focus {
+	if options.Focus && client != nil {
 		if _, err := client.Run("workspace", "focus", result.WorkspaceID); err != nil {
 			return fail(fmt.Errorf("focus reused workspace: %w", err))
 		}
@@ -169,7 +182,7 @@ func recordedBase(source, branch string) (string, error) {
 }
 
 func missingRecordRepairable(source string, item herdr.Worktree) (bool, error) {
-	output, err := gitOutput(source, "worktree", "list", "--porcelain", "-z")
+	records, err := gitWorktrees(source)
 	if err != nil {
 		return false, fmt.Errorf("inspect missing worktree record: %w", err)
 	}
@@ -177,19 +190,10 @@ func missingRecordRepairable(source string, item herdr.Worktree) (bool, error) {
 	if parent, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
 		path = filepath.Join(parent, filepath.Base(path))
 	}
-	for index, record := range strings.Split(output, "\x00\x00") {
-		fields := strings.Split(record, "\x00")
-		if index == 0 || len(fields) == 0 || fields[0] != "worktree "+path {
-			continue
+	for _, record := range records {
+		if record.Linked && record.Path == path {
+			return !record.locked && record.Branch == item.Branch, nil
 		}
-		branchMatches := false
-		for _, field := range fields[1:] {
-			if field == "locked" || strings.HasPrefix(field, "locked ") {
-				return false, nil
-			}
-			branchMatches = branchMatches || field == "branch refs/heads/"+item.Branch
-		}
-		return branchMatches, nil
 	}
 	return false, nil
 }

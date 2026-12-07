@@ -2,9 +2,28 @@
 
 ## Purpose
 
-Create, prepare, list, and safely remove Herdr-managed linked worktrees.
+Create, prepare, list, and safely remove linked worktrees with or without Herdr.
 
 ## Requirements
+
+### Requirement: Select the worktree backend
+
+HWT SHALL detect the current terminal and support an explicit `--backend` override for worktree commands. File copies, environment preparation, and lifecycle hooks SHALL work with every backend.
+
+#### Scenario: Worktree lifecycle without Herdr {#WT-020}
+
+- GIVEN Git is installed and the user runs HWT from a plain shell
+- WHEN the user creates, lists, reuses, removes, checks out, or reviews a worktree
+- THEN HWT manages the linked checkout without a Herdr session
+- AND `hwt review` runs the configured reviewer in the foreground
+
+#### Scenario: Open and remove a Herdr Native space {#WT-021}
+
+- GIVEN HWT runs from a terminal shown in Herdr Native
+- WHEN the user creates a worktree
+- THEN HWT opens a space after the worktree is prepared and returns its IDs
+- AND reuse keeps the existing space
+- AND removing the worktree closes the space HWT created
 
 ### Requirement: Optional asynchronous removal hooks
 
@@ -21,7 +40,7 @@ HWT SHALL accept synchronous string removal hooks and objects containing `cmd` a
 
 ### Requirement: Create an explicit branch worktree
 
-HWT SHALL create a Herdr workspace from exactly one free-form title, explicit branch, or ticket input.
+HWT SHALL create a linked worktree from exactly one free-form title, explicit branch, or ticket input.
 
 #### Scenario: Explicit branch creation {#WT-001}
 
@@ -128,9 +147,9 @@ HWT SHALL reuse live linked branch checkouts only when `--reuse` or `--focus` is
 - WHEN inspection, opening, pane lookup, environment preparation, or focusing fails
 - THEN HWT reports the error without removing the existing checkout or dirty data
 
-### Requirement: List Herdr worktrees
+### Requirement: List repository worktrees
 
-HWT SHALL return Herdr's JSON worktree listing for the repository selected by `--cwd` or the current directory.
+HWT SHALL return a JSON worktree listing for the repository selected by `--cwd` or the current directory. The Herdr TUI backend SHALL return Herdr's listing unchanged.
 
 #### Scenario: List repository worktrees {#WT-010}
 
@@ -140,7 +159,7 @@ HWT SHALL return Herdr's JSON worktree listing for the repository selected by `-
 
 ### Requirement: Remove worktrees safely and quickly
 
-HWT SHALL remove only linked Herdr worktrees and SHALL protect dirty or locked worktrees unless force is explicit.
+HWT SHALL remove only linked Git worktrees and SHALL protect dirty or locked worktrees unless force is explicit.
 
 #### Scenario: Safe removal {#WT-011}
 

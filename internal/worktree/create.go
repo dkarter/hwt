@@ -50,6 +50,7 @@ type CreateResult struct {
 	ReusedWorkspace bool              `json:"reused_workspace"`
 	WorkspaceID     string            `json:"workspace_id"`
 	PaneID          string            `json:"pane_id"`
+	TerminalID      string            `json:"terminal_id,omitempty"`
 	Path            string            `json:"path"`
 	Branch          string            `json:"branch"`
 	Base            string            `json:"base"`
@@ -77,7 +78,7 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 	if options.Ticket == "" && ((options.Branch != "" && options.Input != "") || (options.Branch == "" && !hasInput)) {
 		return CreateResult{}, errors.New("provide exactly one branch name or --branch")
 	}
-	sourceCheckout, err := client.SourceCheckout(repoRoot)
+	sourceCheckout, err := SourceCheckout(client, repoRoot)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -129,6 +130,17 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 	if err != nil {
 		return CreateResult{}, err
 	}
+	if client == nil && path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return CreateResult{}, err
+		}
+		cfg.WorktreeDir = filepath.Join(home, ".herdr", "worktrees", filepath.Base(sourceCheckout))
+		path, err = worktreePath(sourceCheckout, "", options.Branch, cfg)
+		if err != nil {
+			return CreateResult{}, err
+		}
+	}
 	if generatedBranch {
 		if branchExists, err := gitBranchExists(repoRoot, options.Branch); err != nil {
 			return CreateResult{}, err
@@ -143,21 +155,12 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 			}
 		}
 	}
-	args := []string{"--cwd", sourceCheckout, "--branch", options.Branch, "--base", options.Base}
-	if path != "" {
-		args = append(args, "--path", path)
-	}
-	if options.Label != "" {
-		args = append(args, "--label", options.Label)
-	}
-	if options.Focus {
-		args = append(args, "--focus")
+	var created herdr.Created
+	if client == nil {
+		created, err = addGitWorktree(sourceCheckout, path, options)
 	} else {
-		args = append(args, "--no-focus")
+		created, err = client.Create(tuiCreateArgs(sourceCheckout, path, options)...)
 	}
-	args = append(args, "--json")
-
-	created, err := client.Create(args...)
 	if err != nil {
 		if created.WorkspaceID != "" {
 			_, cleanupErr := client.Run("worktree", "remove", "--workspace", created.WorkspaceID, "--force", "--json")
@@ -167,7 +170,12 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 	}
 	rollback := func(cause error) (CreateResult, error) {
 		allocationPath, pathErr := canonicalWorktreePath(created.Path)
-		_, cleanupErr := client.Run("worktree", "remove", "--workspace", created.WorkspaceID, "--force", "--json")
+		var cleanupErr error
+		if client == nil {
+			cleanupErr = gitRun(sourceCheckout, "worktree", "remove", "--force", "--", created.Path)
+		} else {
+			_, cleanupErr = client.Run("worktree", "remove", "--workspace", created.WorkspaceID, "--force", "--json")
+		}
 		if cleanupErr != nil {
 			return CreateResult{}, errors.Join(cause, pathErr, fmt.Errorf("rollback worktree: %w", cleanupErr))
 		}
@@ -208,6 +216,22 @@ func Create(client Client, options CreateOptions) (CreateResult, error) {
 		Config:      sources,
 		Environment: environment,
 	}, nil
+}
+
+func tuiCreateArgs(source, path string, options CreateOptions) []string {
+	args := []string{"--cwd", source, "--branch", options.Branch, "--base", options.Base}
+	if path != "" {
+		args = append(args, "--path", path)
+	}
+	if options.Label != "" {
+		args = append(args, "--label", options.Label)
+	}
+	if options.Focus {
+		args = append(args, "--focus")
+	} else {
+		args = append(args, "--no-focus")
+	}
+	return append(args, "--json")
 }
 
 func NormalizeBranchName(value string) string {

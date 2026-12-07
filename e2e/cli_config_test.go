@@ -15,7 +15,7 @@ func TestCLI001_CLI002_CLI004_DIST001_DIST002_HelpVersionCompletionAndEmbeddedAs
 		args []string
 		want string
 	}{
-		{[]string{"--help"}, "Frictionless Herdr worktree orchestration"},
+		{[]string{"--help"}, "--backend"},
 		{[]string{"--version"}, "hwt version 1.2.3"},
 		{[]string{"completion", "zsh"}, "#compdef hwt"},
 		{[]string{"skill"}, "hwt create"},

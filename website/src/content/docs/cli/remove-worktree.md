@@ -1,17 +1,21 @@
 ---
 title: Remove worktree
-description: Safely remove Herdr worktrees without waiting for large dependency trees.
+description: Safely remove linked worktrees without waiting for large dependency trees.
 ---
 
-`hwt remove` removes a linked worktree and closes its Herdr workspace. `hwt rm` is an alias.
+`hwt remove` removes a linked worktree and closes its HWT-managed session, if any. `hwt rm` is an alias.
 
 ```sh
 hwt remove [flags]
 ```
 
-Run it from the workspace being removed, or provide a workspace ID from anywhere:
+In a plain shell, Herdr Native, or Herdr Core, run it from the linked worktree
+or provide its path. In the Herdr TUI, bare `hwt remove` targets the current
+workspace regardless of the current directory. To remove another workspace,
+pass its ID explicitly:
 
 ```sh
+hwt remove --cwd /path/to/worktree
 hwt remove --workspace w_8Jx2
 ```
 
@@ -21,14 +25,14 @@ Deleting a large worktree synchronously can take a long time when directories su
 
 hwt keeps that wait out of the critical path:
 
-1. It validates that the workspace is a linked Herdr worktree and checks its Git metadata.
+1. It validates that the checkout is a linked worktree and checks its Git metadata.
 2. Unless `--force` is set, it refuses locked worktrees and checkouts with uncommitted or untracked files.
 3. It atomically renames the checkout into a temporary sibling directory on the same filesystem.
-4. It closes the Herdr workspace and removes the small Git worktree metadata entry.
+4. It removes the small Git worktree metadata entry.
 5. It starts a detached background deletion for the renamed directory.
-6. It releases the worktree's registered ports and returns without waiting for the recursive delete.
+6. It releases the worktree's registered ports, runs post-remove hooks, and closes the managed session without waiting for the recursive delete.
 
-Under normal conditions, the expensive recursive deletion still happens without blocking the person or agent issuing the command. If the background process cannot start, hwt falls back to finishing the cleanup synchronously. If closing the workspace or removing metadata fails, hwt attempts to move the checkout back into place.
+If the background process cannot start, hwt can fall back to finishing the cleanup synchronously. If removing Git metadata fails, hwt attempts to move the checkout back into place.
 
 This fast remove path is a key difference from waiting for Herdr's built-in worktree removal to synchronously delete a dependency-heavy checkout.
 
@@ -60,11 +64,12 @@ run. Keep path- or Git-sensitive cleanup synchronous. See
 
 ## Flags
 
-| Flag                 | Description                                      |
-| -------------------- | ------------------------------------------------ |
-| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace. |
-| `-f, --force`        | Remove a dirty or locked worktree.               |
-| `--json`             | Print machine-readable output.                   |
+| Flag                 | Description                                                                     |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `--cwd PATH`         | Linked checkout path. Defaults to the current directory (Git, Native, or Core). |
+| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace (Herdr TUI).                    |
+| `-f, --force`        | Remove a dirty or locked worktree.                                              |
+| `--json`             | Print machine-readable output.                                                  |
 
 :::caution
 `--force` bypasses the dirty and locked checks. It can permanently remove uncommitted and untracked files.

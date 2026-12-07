@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Install hwt and verify its Herdr dependency.
+description: Install hwt with optional Herdr integration.
 ---
 
 ## Requirements
@@ -8,8 +8,17 @@ description: Install hwt and verify its Herdr dependency.
 hwt requires:
 
 - Git
-- [Herdr](https://herdr.dev/docs/install/)
 - macOS or Linux
+
+[Herdr](https://herdr.dev/docs/install/) is optional. HWT detects Herdr
+Native, Herdr Core, and the Herdr TUI when run from their terminals.
+Use `hwt --backend git` to manage worktrees without opening a Herdr space
+or terminal. Use `--backend native`, `--backend core`, or `--backend herdr`
+to select an integration explicitly.
+
+The Native backend opens a space. The Core backend prints a terminal ID
+that you can use with `hc attach`. The Git backend prints the checkout path
+and runs `hwt review` in the current terminal.
 
 ## Install with mise
 
@@ -17,10 +26,9 @@ hwt requires:
 mise use -g github:dkarter/hwt
 ```
 
-Confirm that both commands are available:
+Confirm that hwt is available:
 
 ```sh
-herdr --version
 hwt --version
 ```
 
@@ -54,7 +62,7 @@ Advanced users can include prereleases in fuzzy version listings and `latest` re
 
 ## Use hwt from Herdr
 
-The Herdr plugin adds interactive actions for creating and removing
-configured worktrees without leaving Herdr.
+The Herdr TUI plugin adds interactive actions for creating and removing
+configured worktrees without leaving the TUI.
 
 [Install and configure the Herdr plugin →](../herdr-plugin/)
