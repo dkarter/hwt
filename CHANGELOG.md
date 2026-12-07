@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/dkarter/hwt/compare/v0.13.1...v0.14.0) (2026-12-07)
+
+
+### Features
+
+* support Git and Herdr worktree backends ([#62](https://github.com/dkarter/hwt/issues/62)) ([c6d09d7](https://github.com/dkarter/hwt/commit/c6d09d797b8a905e5281f36ef8fc248d7d6d5e00))
+
 ## [0.13.1](https://github.com/dkarter/hwt/compare/v0.13.0...v0.13.1) (2026-11-18)
 
 
