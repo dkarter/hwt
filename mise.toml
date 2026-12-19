@@ -5,18 +5,20 @@ hwt = "go run ./cmd/hwt"
 "github:crate-ci/committed" = "latest"
 dprint = "latest"
 fnox = "latest"
-gitleaks = "latest"
 go = "1.25.12"
 goreleaser = "2"
-lefthook = "latest"
 pitchfork = "latest"
 node = "24"
 aube = "latest"
 "npm:@fission-ai/openspec" = { version = "1.13.0", allow_builds = false }
 "aqua:rhysd/actionlint" = "1.7.12"
+arbitre = "3.1.0"
+shellcheck = "0.12.0"
+hk = "2.17.0"
+betterleaks = "2.0.3"
 
 [hooks]
-postinstall = "lefthook install"
+postinstall = "hk install --mise"
 
 [tasks.fmt]
 description = "Formats all supported files"
