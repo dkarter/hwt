@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/dkarter/hwt/compare/v0.14.0...v0.15.0) (2026-12-24)
+
+
+### Features
+
+* add Rex worktree support ([#64](https://github.com/dkarter/hwt/issues/64)) ([43e1594](https://github.com/dkarter/hwt/commit/43e1594d1f7816018c882951647ebdde98c37dfc))
+
 ## [0.14.0](https://github.com/dkarter/hwt/compare/v0.13.1...v0.14.0) (2026-12-07)
 
 
