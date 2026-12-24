@@ -151,6 +151,14 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 		return RemoveResult{}, fmt.Errorf("create worktree trash directory: %w", err)
 	}
 	trashPath := filepath.Join(trashRoot, filepath.Base(workspace.CheckoutPath))
+	// Hooks and session inspection can take time. An edit or lock added
+	// while waiting must still prevent a non-forced removal.
+	if !options.Force {
+		if err := safeToRemove(workspace.CheckoutPath, gitDir); err != nil {
+			_ = os.Remove(trashRoot)
+			return RemoveResult{}, err
+		}
+	}
 	if err := os.Rename(workspace.CheckoutPath, trashPath); err != nil {
 		_ = os.Remove(trashRoot)
 		return RemoveResult{}, fmt.Errorf("move worktree aside: %w", err)
