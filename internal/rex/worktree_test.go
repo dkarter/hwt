@@ -32,7 +32,8 @@ shift 3
 case "$1 $2" in
   "window ls")
     if [ "$3" = --all ]; then printf '%s\n' "$REX_ALL_WINDOWS"; else printf '%s' "$REX_WINDOWS"; fi ;;
-  "block ls") printf '%s' "$REX_BLOCKS" ;;
+  "block ls")
+    if [ "$3" = --all ]; then printf '%s\n' "$REX_ALL_BLOCKS"; else printf '%s' "$REX_BLOCKS"; fi ;;
   "block call") printf '%s' "$REX_PROCESS" ;;
   "api call")
     case "$5" in
@@ -158,5 +159,25 @@ func TestOpenRestoresTheShellInAnOwnedTab(t *testing.T) {
 	result, err := client.Open(gitDir, path, "label", false, nil)
 	if err != nil || result.RexWindowID != testWindow || result.RexBlockID != testReview {
 		t.Fatalf("restore shell: %#v, %v", result, err)
+	}
+}
+
+func TestMissingTabPreservesMovedReviewer(t *testing.T) {
+	client := testClient(t)
+	gitDir, path := t.TempDir(), t.TempDir()
+	own := ownership{Host: testHost, Endpoint: client.endpoint, Path: path, Window: testWindow, Shell: testShell, Review: testReview}
+	if err := writeOwnership(gitDir, own); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REX_WINDOWS", `{"session_id":"`+testSession+`","windows":[]}`)
+	t.Setenv("REX_ALL_WINDOWS", "")
+	t.Setenv("REX_ALL_BLOCKS", testReview)
+	for _, command := range [][]string{nil, {"review-tool"}} {
+		if _, err := client.Open(gitDir, path, "label", false, command); err == nil || !strings.Contains(err.Error(), "outside its HWT tab") {
+			t.Fatalf("open with moved reviewer: %v", err)
+		}
+	}
+	if saved, err := readOwnership(gitDir); err != nil || saved != own {
+		t.Fatalf("changed ownership: %#v, %v", saved, err)
 	}
 }

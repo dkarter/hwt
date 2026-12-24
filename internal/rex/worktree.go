@@ -141,6 +141,11 @@ func (c Client) Open(gitDir, path, label string, focus bool, command []string) (
 		return session.Result{}, err
 	}
 	if !present {
+		// Opening a replacement shell tab would also discard the old
+		// reviewer ID. Preserve it while the block still exists anywhere.
+		if err := c.checkMovedReviewer(own.Review); err != nil {
+			return session.Result{}, err
+		}
 		own, err = c.createTracked(gitDir, ownership{Host: c.hostID, Endpoint: c.endpoint, Path: path}, label, focus, nil)
 		if err != nil {
 			return session.Result{}, err
@@ -172,12 +177,8 @@ func (c Client) Open(gitDir, path, label string, focus bool, command []string) (
 		return result, err
 	}
 	if own.Review != "" && blocks[own.Review].ID == "" {
-		exists, err := c.resourceExists("block", own.Review)
-		if err != nil {
+		if err := c.checkMovedReviewer(own.Review); err != nil {
 			return result, err
-		}
-		if exists {
-			return result, fmt.Errorf("review block %s is in another Rex session; close it before restarting review", own.Review)
 		}
 	}
 	if reviewBlock := blocks[own.Review]; own.Review != "" && c.localTerminal(reviewBlock) {
@@ -213,6 +214,20 @@ func (c Client) Open(gitDir, path, label string, focus bool, command []string) (
 		}
 	}
 	return result, nil
+}
+
+func (c Client) checkMovedReviewer(id string) error {
+	if id == "" {
+		return nil
+	}
+	exists, err := c.resourceExists("block", id)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("review block %s still exists outside its HWT tab; close it before reopening", id)
+	}
+	return nil
 }
 
 func (c Client) closeBlock(id string) error {
