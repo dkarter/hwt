@@ -9,15 +9,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/dkarter/hwt/internal/session"
 )
 
-type Session struct {
-	WorkspaceID string
-	PaneID      string
-	TerminalID  string
-	Reused      bool
-	NewSpace    bool
-}
+type Session = session.Result
 
 type Native struct {
 	spaces []nativeSpace
