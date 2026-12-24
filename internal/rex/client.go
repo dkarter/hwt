@@ -36,7 +36,7 @@ type block struct {
 	Owner   string `json:"owner"`
 }
 
-var errNoContext = errors.New("REX_BLOCK is not in a session on the connected Rex server")
+var errNoContext = errors.New("could not verify Rex terminal")
 
 // Detect only selects Rex when the inherited block resolves on the server.
 func Detect() (Client, bool, error) {
@@ -59,11 +59,11 @@ func Connect() (Client, error) {
 	if err != nil {
 		const bundled = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
 		if runtime.GOOS != "darwin" {
-			return Client{}, fmt.Errorf("find Rex CLI: %w", err)
+			return Client{}, fmt.Errorf("%w: find Rex CLI: %w", errNoContext, err)
 		}
 		binary, err = exec.LookPath(bundled)
 		if err != nil {
-			return Client{}, errors.New("Rex CLI not found on PATH or in /Applications/Rex.app")
+			return Client{}, fmt.Errorf("%w: Rex CLI not found on PATH or in /Applications/Rex.app", errNoContext)
 		}
 	}
 	client := Client{binary: binary}
@@ -74,10 +74,10 @@ func Connect() (Client, error) {
 		Block    string `json:"block_id"`
 	}
 	if err := client.json(&identity, "whoami", "--json"); err != nil {
-		return Client{}, err
+		return Client{}, fmt.Errorf("%w: %w", errNoContext, err)
 	}
 	if identity.Block != caller || !fullID(identity.Session, "session") {
-		return Client{}, errNoContext
+		return Client{}, fmt.Errorf("%w: REX_BLOCK is not in a session on the connected Rex server", errNoContext)
 	}
 	if !strings.HasPrefix(identity.Endpoint, "unix://") || !fullIDPattern.MatchString(identity.Host) {
 		return Client{}, errors.New("HWT needs a local Rex server on the same host as the checkout")

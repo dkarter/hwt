@@ -22,6 +22,7 @@ func TestWT022_RexAutoDetectionAndOverrides(t *testing.T) {
 printf '%s\n' "$*" >> "$TEST_REX_LOG"
 case "$*" in
   *"whoami --json")
+    if [ -n "${TEST_REX_OFFLINE:-}" ]; then printf 'server unavailable\n' >&2; exit 1; fi
     printf '%s\n' '{"endpoint":"unix:///test/rex.sock","host_id":"`+host+`","session_id":"`+session+`","block_id":"`+caller+`"}'
     ;;
   *"block ls"*)
@@ -74,5 +75,12 @@ esac
 	}
 	if _, _, err := s.command(repo, "--backend", "rex", "list"); err == nil {
 		t.Fatal("explicit Rex accepted a stale block")
+	}
+	s.env = append(s.env, "TEST_REX_OFFLINE=1")
+	if result := s.run(repo, "list"); strings.Contains(result, window) {
+		t.Fatalf("an unavailable Rex server prevented Git fallback: %s", result)
+	}
+	if _, stderr, err := s.command(repo, "--backend", "rex", "list"); err == nil || !strings.Contains(stderr, "server unavailable") {
+		t.Fatalf("explicit Rex did not report the connection failure: %v: %s", err, stderr)
 	}
 }
