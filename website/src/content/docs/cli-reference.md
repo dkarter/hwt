@@ -5,12 +5,12 @@ description: Commands available in hwt and links to detailed reference pages.
 
 ## Global flags
 
-| Flag               | Description                                                                |
-| ------------------ | -------------------------------------------------------------------------- |
-| `--backend NAME`   | Worktree backend: `auto`, `git`, `native`, `core`, or `herdr` (Herdr TUI). |
-| `--herdr-bin PATH` | Herdr executable to invoke. Defaults to `herdr`.                           |
-| `--help`           | Show command help.                                                         |
-| `--version`        | Print the hwt version.                                                     |
+| Flag               | Description                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `--backend NAME`   | Worktree backend: `auto`, `git`, `native`, `core`, `herdr` (Herdr TUI), or `rex` (experimental). |
+| `--herdr-bin PATH` | Herdr executable to invoke. Defaults to `herdr`.                                                 |
+| `--help`           | Show command help.                                                                               |
+| `--version`        | Print the hwt version.                                                                           |
 
 ### Select another Herdr binary
 
@@ -28,6 +28,7 @@ hwt --herdr-bin /path/to/herdr list
 - [`hwt copy`](../cli/copy-files/) copies configured files into a linked worktree once.
 - [`hwt remove`](../cli/remove-worktree/) quickly removes a linked worktree and workspace.
 - [`hwt list`](../cli/list-worktrees/) lists worktrees for a repository.
+- [`hwt open`](../install/#experimental-rex-support) opens an existing checkout in Rex (experimental).
 - [`hwt url NAME`](../worktree-urls/) resolves configured worktree, pull request, preview, and service URLs.
 - [`hwt review`](../cli/review-pull-request/) fetches a pull request or branch into a dedicated review workspace.
 - [`hwt env`](../worktree-environment/) generates, inspects, refreshes, or uses the current worktree environment.

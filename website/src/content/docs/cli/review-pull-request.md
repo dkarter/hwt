@@ -16,8 +16,10 @@ The command never checks out or resets the primary checkout. It creates a
 local branch with the PR's head branch name (or the selected branch name), creates the worktree through the
 normal HWT lifecycle, and starts the configured review command. Herdr Native
 opens a space or tab, the Herdr TUI opens a workspace or pane, and Herdr Core
-starts a terminal you can open with `hc attach`. In a plain shell, the reviewer
-runs in the foreground. Use `--focus` in Native or the TUI to switch to the review.
+starts a terminal you can open with `hc attach`. In
+[Rex (experimental)](../../install/#experimental-rex-support), the reviewer
+runs in a separate pane in the checkout tab. In a plain shell, the reviewer
+runs in the foreground. Native, the TUI, and Rex support `--focus`.
 
 ## Pull requests and forks
 
@@ -108,7 +110,7 @@ result before returning a non-zero status.
 | `--cwd PATH`            | Repository path. Defaults to the current directory.                   |
 | `--remote NAME`         | Remote to fetch when selection is ambiguous.                          |
 | `-R, --repo REPOSITORY` | GitHub repository for a PR URL or number in `[HOST/]OWNER/REPO` form. |
-| `--focus`               | Focus the review in Herdr Native or the Herdr TUI.                    |
+| `--focus`               | Focus the review in Herdr Native, the Herdr TUI, or Rex.              |
 | `--reuse`               | Open an existing branch or worktree without resetting it.             |
 | `--json`                | Print identity, checkout, workspace, reuse, and launch information.   |
 | `-- ARGS...`            | Append literal arguments to the configured reviewer command.          |

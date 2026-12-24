@@ -10,7 +10,11 @@ hwt remove [flags]
 ```
 
 In a plain shell, Herdr Native, or Herdr Core, run it from the linked worktree
-or provide its path. In the Herdr TUI, bare `hwt remove` targets the current
+or provide its path. In [Rex (experimental)](../../install/#experimental-rex-support),
+use the checkout path from another tab in the same session. HWT closes only the
+tab it tracks for the checkout.
+
+In the Herdr TUI, bare `hwt remove` targets the current
 workspace regardless of the current directory. To remove another workspace,
 pass its ID explicitly:
 
@@ -64,12 +68,12 @@ run. Keep path- or Git-sensitive cleanup synchronous. See
 
 ## Flags
 
-| Flag                 | Description                                                                     |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `--cwd PATH`         | Linked checkout path. Defaults to the current directory (Git, Native, or Core). |
-| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace (Herdr TUI).                    |
-| `-f, --force`        | Remove a dirty or locked worktree.                                              |
-| `--json`             | Print machine-readable output.                                                  |
+| Flag                 | Description                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `--cwd PATH`         | Linked checkout path. Defaults to the current directory (Git, Native, Core, or Rex). |
+| `-w, --workspace ID` | Workspace ID. Defaults to the current workspace (Herdr TUI).                         |
+| `-f, --force`        | Remove a dirty or locked worktree.                                                   |
+| `--json`             | Print machine-readable output.                                                       |
 
 :::caution
 `--force` bypasses the dirty and locked checks. It can permanently remove uncommitted and untracked files.

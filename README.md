@@ -32,7 +32,7 @@ Create a worktree from the current branch:
 hwt create feature/my-change
 ```
 
-HWT detects Rex, Herdr Native, Herdr Core, and the Herdr TUI. In Rex it opens
+HWT detects Rex (experimental), Herdr Native, Herdr Core, and the Herdr TUI. In Rex it opens
 or reuses a tab in the current session. In a plain shell it creates the checkout
 and prints its path. Use `--backend git` to get checkout-only behavior from any
 terminal, or pass `--backend rex`, `--backend native`, `--backend core`, or

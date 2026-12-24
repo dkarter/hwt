@@ -1,6 +1,7 @@
 # HWT for Rex
 
-HWT detects Rex from the current terminal. Run these commands from Rex:
+Rex support is experimental. HWT detects Rex from the current terminal.
+Run these commands from Rex:
 
 ```sh
 hwt create --branch fix-login

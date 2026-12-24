@@ -13,7 +13,9 @@ hwt create --branch feat/my-change
 
 hwt uses the current branch as the base, prepares a linked worktree, and prints its path. In Herdr Native or the Herdr TUI it also opens a space or workspace. Herdr Core starts a persistent terminal and prints the ID for `hc attach`.
 
-In Herdr Native or the Herdr TUI, switch to the new checkout with `--focus`:
+In [Rex (experimental)](../install/#experimental-rex-support), hwt opens a tab in the current session.
+
+In Herdr Native, the Herdr TUI, or Rex, request focus with `--focus`:
 
 ```sh
 hwt create --branch feat/my-change --focus

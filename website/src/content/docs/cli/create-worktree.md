@@ -28,7 +28,7 @@ commands may provide an interactive picker.
 5. hwt copies, clones, or links configured files into the checkout.
 6. hwt reserves configured ports and writes the ignored `.env.worktree` file.
 7. Post-create commands run in order with the generated environment.
-8. hwt records the base branch. Herdr Native opens a space and Herdr Core starts a terminal. hwt prints the checkout path and any session IDs.
+8. hwt records the base branch. Herdr Native opens a space, Herdr Core starts a terminal, and [Rex (experimental)](../../install/#experimental-rex-support) opens a tab. hwt prints the checkout path and any session IDs.
 
 If file setup or a post-create command fails, hwt removes the partially prepared worktree.
 
@@ -41,7 +41,7 @@ If file setup or a post-create command fails, hwt removes the partially prepared
 | `--base REF`          | Base ref. Defaults to the current branch.                     |
 | `--cwd PATH`          | Repository path. Defaults to the current directory.           |
 | `--path PATH`         | Override the configured worktree path.                        |
-| `--label LABEL`       | Herdr Native space or Herdr TUI workspace label.              |
+| `--label LABEL`       | Herdr Native space, Herdr TUI workspace, or Rex tab label.    |
 | `--focus`             | Focus the checkout in Native or the TUI; implies reuse.       |
 | `--reuse`             | Reuse an existing branch checkout without stealing focus.     |
 | `--json`              | Print machine-readable output.                                |

@@ -11,7 +11,7 @@ Use `hwt` for the lifecycle of configured worktrees. Do not mix it with
 HWT detects the current terminal. Force checkout-only behavior with
 `--backend git`, or choose `--backend native`, `--backend core`, or
 `--backend herdr` (Herdr TUI). Native opens a space; Core returns a
-`terminal_id` you can use with `hc attach`. HWT detects Rex terminals and opens
+`terminal_id` you can use with `hc attach`. Experimental Rex support opens
 a tab in the current session. Use `--backend rex` to require Rex explicitly.
 Native, the Herdr TUI, and Rex support `--focus`.
 
