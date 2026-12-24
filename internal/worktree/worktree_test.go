@@ -1130,6 +1130,32 @@ func TestRemoveRejectsDirtyWorktree(t *testing.T) {
 	}
 }
 
+func TestRemoveChecksForChangesAfterSessionInspection(t *testing.T) {
+	for _, lock := range []bool{false, true} {
+		repo := initRepo(t)
+		checkout := filepath.Join(t.TempDir(), "checkout")
+		run(t, repo, "git", "worktree", "add", "-b", "checkout", checkout, "main")
+		closed := false
+		_, err := Remove(nil, RemoveOptions{
+			CWD: checkout,
+			PrepareClose: func(_, gitDir string) (func() error, error) {
+				if lock {
+					write(t, filepath.Join(gitDir, "locked"), "keep\n")
+				} else {
+					write(t, filepath.Join(checkout, "new-edit"), "keep\n")
+				}
+				return func() error { closed = true; return nil }, nil
+			},
+		})
+		if !CanForceRemove(err) || IsLocked(err) != lock || closed {
+			t.Fatalf("lock=%t: remove error=%v, closed=%t", lock, err, closed)
+		}
+		if _, err := os.Stat(checkout); err != nil {
+			t.Fatalf("checkout not preserved: %v", err)
+		}
+	}
+}
+
 func TestRemoveReloadFailureRestoresRouteAfterCleanup(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())

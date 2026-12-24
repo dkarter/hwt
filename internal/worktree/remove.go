@@ -85,13 +85,6 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 	if err != nil {
 		return RemoveResult{}, fmt.Errorf("resolve port allocation path: %w", err)
 	}
-	var closeSession func() error
-	if options.PrepareClose != nil {
-		closeSession, err = options.PrepareClose(allocationPath, gitDir)
-		if err != nil {
-			return RemoveResult{}, fmt.Errorf("inspect worktree session: %w", err)
-		}
-	}
 	source, err := primaryWorktree(root)
 	cfg := config.Config{LocalDNS: config.LocalDNS{Domain: config.DefaultLocalDNSDomain}}
 	if err == nil {
@@ -100,6 +93,11 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 			return RemoveResult{}, loadErr
 		}
 		cfg = loaded
+	}
+	if len(cfg.PreRemove) > 0 && options.PrepareClose != nil {
+		if _, err := options.PrepareClose(allocationPath, gitDir); err != nil {
+			return RemoveResult{}, fmt.Errorf("inspect worktree session: %w", err)
+		}
 	}
 	hookEnvironment := map[string]string(nil)
 	if len(cfg.PreRemove) > 0 || len(cfg.PostRemove) > 0 {
@@ -117,6 +115,23 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 	logs = append(logs, preLogs...)
 	if err != nil {
 		return RemoveResult{}, err
+	}
+	// Hooks may invoke HWT themselves. Inspect ownership again under the
+	// session lock after they return and before removing the metadata.
+	lock, err := LockSession(gitDir)
+	if err != nil {
+		return RemoveResult{}, fmt.Errorf("lock worktree session: %w", err)
+	}
+	defer lock.Close()
+	if currentRoot, currentDir, err := LinkedCheckout(root); err != nil || currentRoot != root || currentDir != gitDir {
+		return RemoveResult{}, fmt.Errorf("worktree metadata changed for %s; retry removal", root)
+	}
+	var closeSession func() error
+	if options.PrepareClose != nil {
+		closeSession, err = options.PrepareClose(allocationPath, gitDir)
+		if err != nil {
+			return RemoveResult{}, fmt.Errorf("inspect worktree session: %w", err)
+		}
 	}
 	metadataPath, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
 	if err != nil {
@@ -136,6 +151,14 @@ func Remove(client Client, options RemoveOptions) (result RemoveResult, err erro
 		return RemoveResult{}, fmt.Errorf("create worktree trash directory: %w", err)
 	}
 	trashPath := filepath.Join(trashRoot, filepath.Base(workspace.CheckoutPath))
+	// Hooks and session inspection can take time. An edit or lock added
+	// while waiting must still prevent a non-forced removal.
+	if !options.Force {
+		if err := safeToRemove(workspace.CheckoutPath, gitDir); err != nil {
+			_ = os.Remove(trashRoot)
+			return RemoveResult{}, err
+		}
+	}
 	if err := os.Rename(workspace.CheckoutPath, trashPath); err != nil {
 		_ = os.Remove(trashRoot)
 		return RemoveResult{}, fmt.Errorf("move worktree aside: %w", err)
@@ -201,15 +224,16 @@ func safeToRemove(path, gitDir string) error {
 	return nil
 }
 
-func LinkedMetadataDir(path string) (string, error) {
+// LinkedCheckout returns the checkout root and its linked Git metadata directory.
+func LinkedCheckout(path string) (string, string, error) {
 	gitDir, commonDir, root, err := metadata(path)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if filepath.Dir(gitDir) != filepath.Join(commonDir, "worktrees") {
-		return "", fmt.Errorf("%s is not a linked worktree (metadata: %s)", root, gitDir)
+		return "", "", fmt.Errorf("%s is not a linked worktree (metadata: %s)", root, gitDir)
 	}
-	return gitDir, nil
+	return root, gitDir, nil
 }
 
 func metadata(path string) (string, string, string, error) {

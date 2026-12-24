@@ -28,23 +28,23 @@ commands may provide an interactive picker.
 5. hwt copies, clones, or links configured files into the checkout.
 6. hwt reserves configured ports and writes the ignored `.env.worktree` file.
 7. Post-create commands run in order with the generated environment.
-8. hwt records the base branch. Herdr Native opens a space and Herdr Core starts a terminal. hwt prints the checkout path and any session IDs.
+8. hwt records the base branch. Herdr Native opens a space, Herdr Core starts a terminal, and [Rex (experimental)](../../install/#experimental-rex-support) opens a tab. hwt prints the checkout path and any session IDs.
 
 If file setup or a post-create command fails, hwt removes the partially prepared worktree.
 
 ## Flags
 
-| Flag                  | Description                                                   |
-| --------------------- | ------------------------------------------------------------- |
-| `-b, --branch BRANCH` | Explicit branch to create.                                    |
-| `--ticket[=NAME]`     | Run the default or named ticket command to derive the branch. |
-| `--base REF`          | Base ref. Defaults to the current branch.                     |
-| `--cwd PATH`          | Repository path. Defaults to the current directory.           |
-| `--path PATH`         | Override the configured worktree path.                        |
-| `--label LABEL`       | Herdr Native space or Herdr TUI workspace label.              |
-| `--focus`             | Focus the checkout in Native or the TUI; implies reuse.       |
-| `--reuse`             | Reuse an existing branch checkout without stealing focus.     |
-| `--json`              | Print machine-readable output.                                |
+| Flag                  | Description                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `-b, --branch BRANCH` | Explicit branch to create.                                                          |
+| `--ticket[=NAME]`     | Run the default or named ticket command to derive the branch.                       |
+| `--base REF`          | Base ref. Defaults to the current branch.                                           |
+| `--cwd PATH`          | Repository path. Defaults to the current directory.                                 |
+| `--path PATH`         | Override the configured worktree path.                                              |
+| `--label LABEL`       | Herdr Native space, Herdr TUI workspace, or Rex tab label.                          |
+| `--focus`             | Request focus in Herdr Native, the Herdr TUI, or Rex (experimental); implies reuse. |
+| `--reuse`             | Reuse an existing branch checkout without stealing focus.                           |
+| `--json`              | Print machine-readable output.                                                      |
 
 ## Examples
 
@@ -73,13 +73,16 @@ Create from `main`, focus the new workspace, and return structured output:
 hwt create --branch feat/agent-status --base main --focus --json
 ```
 
-The JSON result includes the checkout path, branch, base ref, configured agent, copied paths, generated environment, and configuration sources. Read `workspace_id`, `pane_id`, and `terminal_id` when available for the selected backend.
+The JSON result includes the checkout path, branch, base ref, configured agent, copied paths, generated environment, and configuration sources. Read `workspace_id`, `pane_id`, and `terminal_id` when available for Herdr, or `rex_session_id`, `rex_window_id`, and `rex_block_id` for Rex.
 
 ## Existing and stale checkouts
 
 For explicit branches and normalized titles, `--reuse` or `--focus` returns an
-existing linked checkout. If a Herdr session is available, HWT reuses or opens
-it at the existing path. Without either flag, HWT reports the conflicting checkout path.
+existing linked checkout. HWT reuses or opens the Herdr session or tracked Rex
+tab at that path. In Rex, `--focus` requests that the session and calling app
+switch to the tab. See [experimental Rex support](../../install/#experimental-rex-support)
+for the app's Remote Control requirement. Without either flag, HWT reports the
+conflicting checkout path.
 Ticket-generated branches retain their existing conflict policy and are not reused.
 
 Reuse does not copy files again, run `post_create`, reset the branch, or rewrite
@@ -90,7 +93,8 @@ not applied to a reused checkout. Configured placement affects new checkouts onl
 An explicit `--path` must match the existing checkout. Primary checkouts, ambiguous
 records, and invalid checkouts are never reused.
 
-JSON always includes `reused_worktree` and `reused_workspace`:
+JSON always includes `reused_worktree` and `reused_workspace`. `reused_workspace`
+applies to Herdr workspaces and spaces:
 
 | Outcome                                   | `reused_worktree` | `reused_workspace` |
 | ----------------------------------------- | ----------------- | ------------------ |

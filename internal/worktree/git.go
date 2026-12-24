@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dkarter/hwt/internal/herdr"
+	"github.com/dkarter/hwt/internal/session"
 )
 
 const gitAllocationLockPrefix = "hwt-creating-"
@@ -61,7 +62,7 @@ func gitWorktrees(cwd string) ([]gitWorktree, error) {
 }
 
 // GitListing uses the same JSON fields as the Herdr TUI listing.
-func GitListing(cwd string, openWorkspaces map[string]string) (any, error) {
+func GitListing(cwd string, openWorkspaces map[string]string, rexTab func(string, string) session.RexIDs) (any, error) {
 	items, err := gitWorktrees(cwd)
 	if err != nil {
 		return nil, err
@@ -80,6 +81,17 @@ func GitListing(cwd string, openWorkspaces map[string]string) (any, error) {
 			if samePath(path, item.Path) {
 				row["open_workspace_id"] = id
 				break
+			}
+		}
+		if rexTab != nil && item.Linked && !item.Prunable {
+			if path, gitDir, err := LinkedCheckout(item.Path); err == nil {
+				ids := rexTab(path, gitDir)
+				if ids.RexWindowID != "" {
+					row["rex_session_id"], row["rex_window_id"] = ids.RexSessionID, ids.RexWindowID
+					if ids.RexBlockID != "" {
+						row["rex_block_id"] = ids.RexBlockID
+					}
+				}
 			}
 		}
 		rows = append(rows, row)

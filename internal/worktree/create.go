@@ -15,6 +15,7 @@ import (
 	"github.com/dkarter/hwt/internal/config"
 	"github.com/dkarter/hwt/internal/gitutil"
 	"github.com/dkarter/hwt/internal/herdr"
+	"github.com/dkarter/hwt/internal/session"
 )
 
 var invalidSlug = regexp.MustCompile(`[^A-Za-z0-9._-]`)
@@ -46,6 +47,7 @@ type CreateOptions struct {
 }
 
 type CreateResult struct {
+	session.RexIDs
 	ReusedWorktree  bool              `json:"reused_worktree"`
 	ReusedWorkspace bool              `json:"reused_workspace"`
 	WorkspaceID     string            `json:"workspace_id"`

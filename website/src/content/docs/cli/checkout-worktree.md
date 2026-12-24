@@ -34,7 +34,7 @@ than reset to the fetched remote tip. Opening an existing worktree does not repe
 file copies or creation hooks. HWT opens or reuses a session if a Herdr backend is active.
 
 Without `--reuse`, a local branch at a different commit is rejected. An existing
-worktree requires `--reuse` (or `--focus` in Herdr Native or the Herdr TUI). A branch checked out in the primary
+worktree requires `--reuse` (or `--focus` in Herdr Native, the Herdr TUI, or [Rex (experimental)](../../install/#experimental-rex-support)). A branch checked out in the primary
 checkout cannot be opened as another worktree.
 
 ## Flags and JSON
@@ -45,9 +45,9 @@ checkout cannot be opened as another worktree.
 | `--remote NAME`         | Select a Git remote.                                                                         |
 | `-R, --repo REPOSITORY` | GitHub repository for PR selectors.                                                          |
 | `--reuse`               | Preserve and open an existing branch or worktree.                                            |
-| `--focus`               | Focus the checkout in Herdr Native or the Herdr TUI.                                         |
+| `--focus`               | Focus the checkout in Herdr Native, the Herdr TUI, or Rex.                                   |
 | `--path PATH`           | Override the configured worktree path.                                                       |
-| `--label TEXT`          | Set the Herdr Native space or Herdr TUI workspace label.                                     |
+| `--label TEXT`          | Set the Herdr Native space, Herdr TUI workspace, or Rex tab label.                           |
 | `--json`                | Print target identity, actual commit, branch, path, available session IDs, and reuse status. |
 
 The JSON `review_command.status` is `not_requested`.

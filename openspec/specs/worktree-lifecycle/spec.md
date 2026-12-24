@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Create, prepare, list, and safely remove linked worktrees with or without Herdr.
+Create, prepare, list, and safely remove linked worktrees with or without Herdr or Rex.
 
 ## Requirements
 
@@ -24,6 +24,15 @@ HWT SHALL detect the current terminal and support an explicit `--backend` overri
 - THEN HWT opens a space after the worktree is prepared and returns its IDs
 - AND reuse keeps the existing space
 - AND removing the worktree closes the space HWT created
+
+#### Scenario: Detect Rex and allow a backend override {#WT-022}
+
+- GIVEN HWT runs in a terminal whose Rex block resolves on the local server
+- WHEN the user creates, lists, or opens a worktree without `--backend`
+- THEN HWT uses the current Rex session and reports full IDs for its live tracked tabs
+- AND opening with `--focus` reuses the tracked tab and requests focus from the calling app when available
+- AND `--backend git` manages only the checkout without contacting Rex
+- AND an inherited Rex block that no longer resolves does not select Rex automatically
 
 ### Requirement: Optional asynchronous removal hooks
 

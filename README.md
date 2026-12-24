@@ -32,11 +32,14 @@ Create a worktree from the current branch:
 hwt create feature/my-change
 ```
 
-HWT detects the current environment. In Herdr Native it opens a space; in
-Herdr Core it starts a persistent terminal and prints the ID for `hc attach`.
-In a plain shell it creates the checkout and prints its path. Use
-`--backend git` to get that behavior from any terminal, or select
-`--backend native`, `--backend core`, or `--backend herdr` explicitly.
+HWT detects Rex (experimental), Herdr Native, Herdr Core, and the Herdr TUI. In Rex it opens
+or reuses a tab in the current session. In a plain shell it creates the checkout
+and prints its path. Use `--backend git` to get checkout-only behavior from any
+terminal, or pass `--backend rex`, `--backend native`, `--backend core`, or
+`--backend herdr` to override detection.
+If you run the Herdr TUI inside another terminal, HWT uses the TUI.
+See [HWT for Rex](plugins/rex/README.md) for review, removal, and the optional
+command-palette picker.
 
 Check out an existing remote branch or PR with the same setup, without a reviewer:
 

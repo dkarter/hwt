@@ -1,6 +1,6 @@
 ---
 name: hwt
-description: Create, review, inspect, and remove configured Git worktrees with hwt, with or without Herdr.
+description: Create, review, inspect, and remove configured Git worktrees with hwt, with or without Herdr or Rex.
 ---
 
 # hwt
@@ -11,8 +11,9 @@ Use `hwt` for the lifecycle of configured worktrees. Do not mix it with
 HWT detects the current terminal. Force checkout-only behavior with
 `--backend git`, or choose `--backend native`, `--backend core`, or
 `--backend herdr` (Herdr TUI). Native opens a space; Core returns a
-`terminal_id` you can use with `hc attach`. Native and the Herdr TUI support
-`--focus`.
+`terminal_id` you can use with `hc attach`. Experimental Rex support opens
+a tab in the current session. Use `--backend rex` to require Rex explicitly.
+Native, the Herdr TUI, and Rex support `--focus`.
 
 ## Create
 
@@ -38,8 +39,8 @@ value through `{input}` and map their JSON output to a branch and metadata.
 Never combine `--ticket` with `--branch`.
 
 Creation is unfocused by default. Read `path` from the JSON response; never
-predict the configured path. Use `workspace_id`, `pane_id`, or `terminal_id`
-when the selected backend returns them.
+predict the configured path. Use the IDs returned by the selected backend.
+Rex returns `rex_session_id`, `rex_window_id`, and `rex_block_id`.
 
 Omit `--base` only when intentionally using the current branch. A detached HEAD
 requires an explicit base. Use `--focus` only when the user asks to switch to the
@@ -57,6 +58,10 @@ Uses the original branch name and runs the complete `create` lifecycle, includin
 configured file copies and hooks. Pass `--reuse` to open existing work without
 resetting it or repeating creation setup. Parse returned IDs and paths. Use
 `--path` or `--label` to override checkout location or workspace label.
+
+For an existing linked checkout in Rex, `hwt open --cwd PATH
+--focus` returns to its tracked tab or opens one without fetching or running
+setup.
 
 ## Review
 
@@ -122,6 +127,8 @@ hwt remove --cwd <linked-worktree-path> --json
 ```
 
 For the Herdr TUI, use `hwt remove --workspace <workspace-id> --json`.
+For Rex, use `hwt remove --cwd <linked-worktree-path> --json`
+from the same Rex session. This closes only the tab tracked by HWT.
 Removal closes the associated HWT session and removes the linked checkout.
 It keeps the Git branch. To keep the caller alive, run removal from a
 terminal outside the worktree session.

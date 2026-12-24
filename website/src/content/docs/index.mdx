@@ -1,9 +1,9 @@
 ---
 title: hwt documentation
-description: Frictionless Herdr worktree orchestration for people and coding agents.
+description: Configure Git worktrees in Herdr, Rex (experimental), or a plain shell.
 template: splash
 hero:
-  tagline: Turn a Git branch into a configured Herdr workspace with one repeatable command.
+  tagline: Turn a Git branch into a configured worktree with one repeatable command.
   actions:
     - text: Install hwt
       link: ./install/
@@ -16,7 +16,7 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## Start with a working workspace
 
-hwt wraps Herdr's native worktree lifecycle with repository policy. It decides where the checkout belongs, transfers the files the branch needs, runs setup commands, and returns the new workspace and pane IDs.
+hwt chooses where the checkout belongs, transfers the files the branch needs, and runs setup commands. It works in Herdr, a plain shell, and [Rex (experimental)](./install/#experimental-rex-support).
 
 <CardGrid>
   <Card title="Install and create">
@@ -33,6 +33,11 @@ hwt wraps Herdr's native worktree lifecycle with repository policy. It decides w
     Create and remove configured worktrees from Herdr's command palette.
 
     [Set up the Herdr plugin →](./herdr-plugin/)
+  </Card>
+  <Card title="Try Rex (experimental)">
+    Create or reuse a tab for each worktree and use the optional picker to switch between them.
+
+    [Set up Rex support →](./install/#experimental-rex-support)
   </Card>
 </CardGrid>
 

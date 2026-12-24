@@ -15,6 +15,7 @@ import (
 	"github.com/dkarter/hwt/internal/localdns"
 	"github.com/dkarter/hwt/internal/namedurl"
 	"github.com/dkarter/hwt/internal/review"
+	"github.com/dkarter/hwt/internal/session"
 	"github.com/dkarter/hwt/internal/urlopen"
 	"github.com/dkarter/hwt/internal/worktree"
 	worktreeSchema "github.com/dkarter/hwt/schema"
@@ -48,8 +49,8 @@ func newCommand(version string, resolveURL func(namedurl.Options) (namedurl.Resu
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().StringVar(&a.herdrBin, "herdr-bin", herdrBin, "path to the Herdr executable")
-	root.PersistentFlags().StringVar(&a.backend, "backend", "auto", "worktree backend: auto, git, herdr, native, or core")
-	root.AddCommand(a.createCommand(), a.reviewCommand(), a.checkoutCommand(), copyCommand(), environmentCommand(), a.removeCommand(), a.listCommand(), a.urlCommand(), dnsCommand(), a.configCommand(), a.pluginCommand(), a.herdrCommand(), schemaCommand(), skillCommand())
+	root.PersistentFlags().StringVar(&a.backend, "backend", "auto", "worktree backend: auto, git, herdr, native, core, or rex")
+	root.AddCommand(a.createCommand(), a.reviewCommand(), a.checkoutCommand(), a.openCommand(), copyCommand(), environmentCommand(), a.removeCommand(), a.listCommand(), a.urlCommand(), dnsCommand(), a.configCommand(), a.pluginCommand(), a.herdrCommand(), schemaCommand(), skillCommand())
 	return root
 }
 
@@ -104,7 +105,7 @@ func (a *app) targetCommand(name string) *cobra.Command {
 			if err := backend.checkFocus(options.Focus); err != nil {
 				return err
 			}
-			if backend.native != nil || backend.core {
+			if backend.usesSession() {
 				options.OpenSession = backend.open
 			}
 			options.Input, options.Output, options.ErrorOutput = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
@@ -117,7 +118,7 @@ func (a *app) targetCommand(name string) *cobra.Command {
 					return errors.Join(err, encodeErr)
 				}
 			} else if result.Path != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s worktree ready at %s (commit %s)%s\n", name, result.Path, result.Commit, sessionSuffix(result.WorkspaceID, result.TerminalID))
+				fmt.Fprintf(cmd.OutOrStdout(), "%s worktree ready at %s (commit %s)%s\n", name, result.Path, result.Commit, sessionSuffix(result.WorkspaceID, result.TerminalID, result.RexWindowID))
 				if err == nil && startReview {
 					fmt.Fprintf(cmd.OutOrStdout(), "Review command: %s\n", result.Launch.Status)
 				}
@@ -132,7 +133,7 @@ func (a *app) targetCommand(name string) *cobra.Command {
 	flags.BoolVar(&options.Focus, "focus", false, "focus the workspace")
 	flags.BoolVar(&options.Reuse, "reuse", false, "open an existing branch or worktree without resetting it")
 	flags.StringVar(&options.Path, "path", "", "override the configured worktree path")
-	flags.StringVar(&options.Label, "label", "", "Herdr workspace or space label")
+	flags.StringVar(&options.Label, "label", "", "Herdr workspace, space, or Rex tab label")
 	flags.BoolVar(&jsonOutput, "json", false, "print machine-readable workspace and launch details")
 	return command
 }
@@ -534,13 +535,14 @@ func (a *app) createCommand() *cobra.Command {
 				}
 				return err
 			}
-			if backend.native != nil || backend.core {
+			if backend.usesSession() {
 				label := options.Label
 				if label == "" {
 					label = result.Branch
 				}
 				session, openErr := backend.open(result.Path, label, options.Focus, nil)
 				result.WorkspaceID, result.PaneID, result.TerminalID = session.WorkspaceID, session.PaneID, session.TerminalID
+				result.RexIDs = session.RexIDs
 				result.ReusedWorkspace = session.Reused && session.WorkspaceID != ""
 				if openErr != nil {
 					err = fmt.Errorf("worktree is ready at %s, but opening it failed: %w", result.Path, openErr)
@@ -553,7 +555,7 @@ func (a *app) createCommand() *cobra.Command {
 			if result.ReusedWorktree {
 				action = "Reused"
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s %s at %s%s\n", action, result.Branch, result.Path, sessionSuffix(result.WorkspaceID, result.TerminalID))
+			fmt.Fprintf(cmd.OutOrStdout(), "%s %s at %s%s\n", action, result.Branch, result.Path, sessionSuffix(result.WorkspaceID, result.TerminalID, result.RexWindowID))
 			return err
 		},
 	}
@@ -562,7 +564,7 @@ func (a *app) createCommand() *cobra.Command {
 	flags.StringVar(&options.Base, "base", "", "base ref (defaults to the current branch)")
 	flags.StringVar(&options.CWD, "cwd", "", "repository path (defaults to the current directory)")
 	flags.StringVar(&options.Path, "path", "", "override the configured worktree path")
-	flags.StringVar(&options.Label, "label", "", "Herdr workspace or space label")
+	flags.StringVar(&options.Label, "label", "", "Herdr workspace, space, or Rex tab label")
 	flags.BoolVar(&options.Focus, "focus", false, "focus the workspace, reusing an existing branch checkout")
 	flags.BoolVar(&options.Reuse, "reuse", false, "reuse an existing branch checkout without focusing it")
 	flags.StringVar(&options.Ticket, "ticket", "", "derive the branch with a named ticket command")
@@ -598,7 +600,7 @@ func (a *app) removeCommand() *cobra.Command {
 					}
 				}
 			}
-			if backend.native != nil || backend.core {
+			if backend.usesSession() {
 				options.PrepareClose = backend.prepareClose
 			}
 			result, err := worktree.Remove(backend.tui, options)
@@ -621,7 +623,7 @@ func (a *app) removeCommand() *cobra.Command {
 	}
 	flags := command.Flags()
 	flags.StringVarP(&options.WorkspaceID, "workspace", "w", "", "workspace ID (defaults to the current workspace)")
-	flags.StringVar(&options.CWD, "cwd", "", "linked worktree path (defaults to the current directory; Git, Native, or Core backend)")
+	flags.StringVar(&options.CWD, "cwd", "", "linked worktree path (defaults to the current directory; Git, Native, Core, or Rex backend)")
 	flags.BoolVarP(&options.Force, "force", "f", false, "remove a dirty or locked worktree")
 	flags.BoolVar(&jsonOutput, "json", false, "print machine-readable output")
 	return command
@@ -647,10 +649,17 @@ func (a *app) listCommand() *cobra.Command {
 			}
 			if backend.tui == nil {
 				var spaces map[string]string
+				var rexTab func(string, string) session.RexIDs
 				if backend.native != nil {
 					spaces = backend.native.Workspaces()
 				}
-				listing, err := worktree.GitListing(cwd, spaces)
+				if backend.rex != nil {
+					rexTab, err = backend.rex.TrackedTabs()
+					if err != nil {
+						return err
+					}
+				}
+				listing, err := worktree.GitListing(cwd, spaces, rexTab)
 				if err != nil {
 					return err
 				}

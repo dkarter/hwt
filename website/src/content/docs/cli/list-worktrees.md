@@ -10,6 +10,9 @@ hwt list [--cwd PATH]
 ```
 
 By default, hwt resolves the repository from the current directory. In the Herdr TUI it returns Herdr's JSON listing. Otherwise it lists Git worktrees and includes Native space IDs when available.
+In [Rex (experimental)](../../install/#experimental-rex-support), live HWT tabs
+in the current session include `rex_session_id`, `rex_window_id`, and
+`rex_block_id` when available.
 
 ## Flags
 

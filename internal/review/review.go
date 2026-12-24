@@ -17,6 +17,7 @@ import (
 	"github.com/dkarter/hwt/internal/gitutil"
 	"github.com/dkarter/hwt/internal/herdr"
 	"github.com/dkarter/hwt/internal/pullrequest"
+	"github.com/dkarter/hwt/internal/session"
 	"github.com/dkarter/hwt/internal/worktree"
 )
 
@@ -36,7 +37,7 @@ type Options struct {
 	Path        string
 	Label       string
 	ReviewArgs  []string
-	OpenSession func(path, label string, focus bool, command []string) (herdr.Session, error)
+	OpenSession func(path, label string, focus bool, command []string) (session.Result, error)
 	Input       io.Reader
 	Output      io.Writer
 	ErrorOutput io.Writer
@@ -61,6 +62,7 @@ type Launch struct {
 }
 
 type Result struct {
+	session.RexIDs
 	Identity    Identity `json:"identity"`
 	Commit      string   `json:"commit"`
 	Branch      string   `json:"branch"`
@@ -236,6 +238,7 @@ func launchLocal(result Result, options Options, label string, command []string,
 	if options.OpenSession != nil {
 		session, err := options.OpenSession(result.Path, label, options.Focus, command)
 		result.WorkspaceID, result.PaneID, result.TerminalID = session.WorkspaceID, session.PaneID, session.TerminalID
+		result.RexIDs = session.RexIDs
 		if err != nil {
 			return fail(err)
 		}

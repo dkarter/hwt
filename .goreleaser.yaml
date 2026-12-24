@@ -27,6 +27,8 @@ archives:
       - README.md
       - LICENSE
       - schema/herdr-worktree.schema.json
+      - plugins/rex/hwt.lua
+      - plugins/rex/README.md
 
 checksum:
   name_template: checksums.txt
